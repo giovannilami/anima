@@ -13,6 +13,9 @@ done
 "$animator_lua" tests/outputs.lua
 "$animator_lua" tests/runtime.lua "$animator_norns" "$animator_data" nb
 "$animator_lua" tests/runtime.lua "$animator_norns" "$animator_data" absent
+for case in play skip menu missing cleanup; do
+  "$animator_lua" tests/intro.lua "$animator_norns" "$animator_data" "$case"
+done
 "$animator_lua" tests/lifecycle.lua "$animator_norns"
 "$animator_lua" tests/patterns.lua "$animator_norns"
 if [ -n "${3:-}" ]; then

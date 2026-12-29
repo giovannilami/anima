@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add a 2.8-second opening clip, drawn from the real meetings of four Anima lines. Any key, encoder or Grid press skips it and keeps its normal action.
+
 ## Publication preparation
 
 - Replace the composite screen guide with five separate 2:1 illustrations and expand each page's explanation in English and Italian.

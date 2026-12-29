@@ -28,12 +28,14 @@ local ui = include('anima/lib/ui')
 local GRID = include('anima/lib/Grid')
 local Outputs = include('anima/lib/outputs')
 local Modulation=include('anima/lib/modulation')
+local Intro = include('anima/lib/intro')
 local nbAvailable, nb = pcall(require, 'nbout/lib/nb/lib/nb')
 if not nbAvailable then nbAvailable, nb = pcall(require, 'nb/lib/nb') end
 local g = grid.connect()
 local playing = true
 local pulseTask, patternTask
 local gridKeyHandler
+local intro, introStarted, introTask
 engine.name = 'MollyThePoly'
 
 function pulse()
@@ -42,6 +44,29 @@ function pulse()
     clock.sync(1/8)
     if playing then animator.count() end
   end
+end
+
+-- Opening clip: any control skips it and keeps its normal action.
+local function endIntro()
+  intro = nil
+end
+
+local function startIntro()
+  if not (_path and _path.code and screen.poke) then return end
+  intro = Intro.load(_path.code .. 'anima/assets/intro.frames')
+  if not intro then return end
+  introStarted = util.time()
+  local duration = intro.ends[#intro.ends]/100
+  introTask = clock.run(function()
+    -- The global redraw is silent while the norns menu is open, so the
+    -- clip also ends on time when it cannot be seen.
+    while intro do
+      if util.time() - introStarted >= duration then endIntro() end
+      redraw()
+      if intro then clock.sleep(1/60) end
+    end
+    introTask = nil
+  end)
 end
 
 function init()
@@ -63,12 +88,17 @@ function init()
   animator.grid = GRID.new(animator)
   animator.grid:startFeedback(redraw)
   animator.initHistory()
-  gridKeyHandler = animator.grid:createKeyHandler()
+  local handleGridKey = animator.grid:createKeyHandler()
+  gridKeyHandler = function(x,y,z)
+    if z == 1 then endIntro() end
+    return handleGridKey(x,y,z)
+  end
   g.key = gridKeyHandler
   pulseTask = clock.run(pulse)
   patternTask = clock.run(function() animator.grid.patternManager:pulse() end)
   clock.transport.stop = function() playing = false; animator.outputs:panic() end
   clock.transport.start = function() animator.reset(1); playing = true end
+  startIntro()
   animator.redraw()
 end
 
@@ -87,11 +117,13 @@ end
 
 function redraw()
   if animator.closing or animator.updating then return end
+  if intro and intro:draw(util.time() - introStarted) then return end
   ui.redraw(animator.stepLevels, animator.grid, animator.showIntroText)
 end
 
 function key(n, z)
   if z == 1 then
+    endIntro()
     if n == 2 then
       animator.reset(animator.grid.view)
       animator.redraw()
@@ -103,6 +135,7 @@ function key(n, z)
 end
 
 function enc(n, delta)
+  endIntro()
   local selectedOnly = animator.grid.view ~= constants.PAGE_CANVAS
   if n == 1 and selectedOnly then
     animator.grid.selected = util.clamp(animator.grid.selected + delta, 1, 8)
@@ -136,6 +169,8 @@ function cleanup()
     {'clock', function()
       if pulseTask then clock.cancel(pulseTask) end
       if patternTask then clock.cancel(patternTask) end
+      endIntro()
+      if introTask then clock.cancel(introTask) end
     end},
     {'outputs', function() if animator.outputs then animator.outputs:cleanup() end end},
     {'LFO', parameters.cleanup},
