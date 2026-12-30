@@ -41,7 +41,7 @@ end
 local function introTask() return allTasks[3] end
 local function step() assert(coroutine.resume(introTask())) end
 local function interfaceShown()
-  for _,value in ipairs(texts()) do if value=='anima / CANVAS' then return true end end
+  for _,value in ipairs(texts()) do if value=='canvas' then return true end end
   return false
 end
 os.execute('mkdir -p "'..arg[2]..'/code/anima/assets"')

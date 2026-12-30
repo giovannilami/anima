@@ -1,4 +1,4 @@
--- Screens for playing without a Grid. Titles, readout columns and the line of
+-- The norns pages, with and without a Grid. Titles, readout columns and the line of
 -- held-key hints follow debito, so the scripts read alike.
 local C = include('anima/lib/constants')
 local Figure = include('anima/lib/figure')
@@ -12,7 +12,8 @@ local function text(x,y,value,level,right)
   if right then screen.text_right(tostring(value)) else screen.text(tostring(value)) end
 end
 local function rect(x,y,w,h,level) screen.level(level);screen.rect(x,y,w,h);screen.fill() end
-local function title(left,right) text(4,8,left);if right then text(125,8,right,10,true) end end
+local original=''
+local function title(left,right) text(4,8,left..original);if right then text(125,8,right,10,true) end end
 local function noteName(a,step,seq)
   local note=(a.notes[Figure.cell(step)] or 0)+seq.transpose
   return names[note%12+1]..(math.floor(note/12)-1)
@@ -53,7 +54,9 @@ local function canvas(p)
   end
   if p.k1 then
     text(4,62,'E2 meet '..params:get('anima_meetings'));text(125,62,'E3 lines '..params:get('anima_lines'),15,true)
-  elseif #a.sequencers==0 then footer(p,'K3 generate')
+  elseif #a.sequencers==0 then
+    if p.hasGrid() then text(4,28,'Hold 2 pads to draw');text(4,40,'a straight line: -- | /') end
+    footer(p,'K3 generate')
   else footer(p,p.isPlaying() and 'meetings' or 'K1+K2 play',perBar(p)) end
 end
 
@@ -89,9 +92,9 @@ local function material(p)
   text(125,42,C.RATE_LABELS[seq.rate]..'  '..arrows[line.angle],8,true)
   if p.k1 then text(42,53,'E2 len '..seq.length);text(125,53,'E3 row',15,true)
   elseif p.down[2] then
-    text(42,53,'E2 '..C.RATE_LABELS[seq.rate]);text(125,53,'E3 hits '..(p.voice<=4 and params:get('anima_hits'..p.voice) or '-'),15,true)
-  elseif p.down[3] then text(42,53,'E2 ch '..Panel.chance(seq)..'%');text(125,53,'E3 angle',15,true)
-  else text(42,53,'ch '..Panel.chance(seq)..'%',8);text(125,53,perBar(p),8,true) end
+    text(42,53,'E2 '..C.RATE_LABELS[seq.rate]);text(125,53,'E3 hits '..params:get('anima_hits'..p.voice),15,true)
+  elseif p.down[3] then text(42,53,'E2 ch '..seq.probability..'%');text(125,53,'E3 angle',15,true)
+  else text(42,53,'ch '..(seq.probabilityEnabled and seq.probability..'%' or 'off'),8);text(125,53,perBar(p),8,true) end
   local step=seq.steps[p.step]
   footer(p,string.format('%02d/%02d',p.step,seq.length),
     (a.on[Figure.cell(step)]>0 and '' or 'rest ')..noteName(a,step,seq))
@@ -114,24 +117,43 @@ local function list(rows,current,first)
   end
 end
 
+-- Rate, chance and ratchet stay in sight while choosing what a meeting does.
+local function summary(p,seq)
+  local mod=p.animator.modulation
+  local live=mod and mod:preview(seq,p.voice) or seq
+  return C.RATE_LABELS[live.rate]..'  '..(seq.probabilityEnabled and 'P'..live.probability..'%' or 'Poff')..'  '..
+    (seq.ratchetEnabled and 'R'..live.ratchet or seq.rhythm==3 and 'R'..live.ratchet..' int' or 'Roff')
+end
+-- Moving destinations that may be scrolled out of the list. * marks a hold.
+local extraTargets={{'octave','O'},{'transpose','T'},{'duration','L'},{'velocity','V'}}
+local function extras(p,seq)
+  local mod=p.animator.modulation;if not mod then return '' end
+  local parts,live={},mod:preview(seq,p.voice)
+  for _,pair in ipairs(extraTargets) do
+    local key,label=pair[1],pair[2]
+    if mod:mapped(seq,key) then
+      local value=live[key]
+      if key=='octave' or key=='transpose' then value=string.format('%+d',value) end
+      parts[#parts+1]=label..value..(mod:frozen(p.voice,key) and '*' or '')
+    end
+  end
+  return table.concat(parts,' ')
+end
+
 local function fields(p)
   local seq=p:sequence()
   title(Panel.pages[p.page],'V'..p.voice)
   if not seq then text(4,30,'empty',8);footer(p,'canvas: K3 generates');return end
   local rows,available={},p:fields()
-  local mod=p.animator.modulation
   for i,field in ipairs(available) do
-    local value=field.read(seq,p)
-    if field.key and mod and mod:mapped(seq,field.key) then
-      local live=mod:preview(seq,p.voice)[field.key]
-      value='LFO '..(field.key=='rate' and C.RATE_LABELS[live] or live)
-    end
-    rows[i]={field.label,value}
+    rows[i]={field.label,p:value(field,seq)}
   end
   local current=util.clamp(p.field[p.page],1,#rows)
   list(rows,current,util.clamp(current-3,1,math.max(1,#rows-4)))
   local met=p.time()-(p.lineMeetings[seq.editId] or -1)<0.25
-  footer(p,seq.muted and 'muted' or (met and 'meeting' or 'K2 reset'),available[current].press and 'K3 switch' or nil)
+  local moving=p.page==Panel.LINES and extras(p,seq) or ''
+  local left=p.page==Panel.LINES and (moving~='' and moving or met and 'meeting' or 'K2 reset') or summary(p,seq)
+  footer(p,left,available[current].press and #moving<17 and 'K3 switch' or nil)
 end
 
 local function memory(p)
@@ -145,11 +167,30 @@ local function memory(p)
   footer(p,p.field[5]==1 and 'K3 recall' or 'K3 apply',p.field[5]==1 and 'K1+K3 store' or nil)
 end
 
+-- Held pads take the screen over: page choice, or one line's drawing.
+local function held(grid,levels)
+  if grid.navHeld then
+    text(4,12,'SELECT PAGE');text(4,28,'13 canvas   14 lines');text(4,40,'15 intersections')
+    text(4,58,'hold corner + press page',5)
+    return true
+  elseif grid.previewKey then
+    text(4,7,'TRACK '..grid.selected,5)
+    for position,level in pairs(levels) do
+      local x,y=(position-1)%16+1,math.ceil(position/16)
+      rect(x*5+22,y*5+6,3,3,level)
+    end
+    text(4,60,'release 15: parameters',5)
+    return true
+  end
+end
+
 local pages={canvas,material,fields,fields,memory}
 function U.redraw(p)
   p:refresh()
+  local playback=p.animator.originalPlayback
+  original=playback and playback.enabled and ' ORIG' or ''
   screen.clear();screen.font_size(8)
-  pages[p.page](p)
+  if not held(p.animator.grid,p.animator.stepLevels) then pages[p.page](p) end
   screen.update()
 end
 return U

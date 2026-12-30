@@ -47,9 +47,11 @@ Per utilizzare gli LFO per traccia, chance/ratchet e le nuove risposte alle inte
 
 Il synth resta **MollyThePoly**. Il suo timbro e gli effetti globali vengono letti dal `.pset`, condivisi dall’intero doodle. Un solo `.doodle` non contiene il timbro. Tempo e sorgente clock possono essere recuperati soltanto se erano effettivamente presenti nel salvataggio.
 
-## Suonare senza Grid
+## Le pagine del norns
 
-All'avvio Anima controlla se c'è una Grid. Se c'è, si apre come sempre. Se non c'è, si apre ferma sulle pagine del norns, con una figura già generata di quattro linee. Il controllo avviene solo all'avvio: per cambiare a mano usa **EDIT > GENERATE > controls** (`auto`, `grid`, `norns`).
+Schermo, tasti ed encoder funzionano allo stesso modo con e senza Grid. Per cominciare c'è il [LEGGIMI](../LEGGIMI_IT.md).
+
+All'avvio Anima controlla se c'è una Grid. Se c'è, si apre vuota e in moto, pronta per disegnare. Se non c'è, si apre ferma con una figura già generata di quattro linee. Una Grid collegata dopo funziona subito.
 
 I gesti sono quelli di Debito:
 
@@ -58,6 +60,8 @@ I gesti sono quelli di Debito:
 - **E1** sceglie la voce.
 - **K1 + K3** annulla l'ultima modifica, tranne in Memory.
 - K2 e K3 agiscono al rilascio dopo un tocco breve. Tenuti, cambiano il compito di E2 ed E3.
+
+Grid e schermo condividono pagina e voce: cambiarle da una parte le cambia anche dall'altra. Material e Memory non hanno una pagina sulla Grid, dove resta Canvas.
 
 ### Canvas
 
@@ -84,7 +88,7 @@ La nota di uno step dipende dalla sua posizione, quindi si sposta la linea inter
 
 ### Lines, Intersections e Memory
 
-In Lines e Intersections E2 sceglie il parametro ed E3 il valore; sono gli stessi di EDIT. K2 riporta la voce al primo step, K3 commuta mute, solo, LFO e LFO hold. In Memory K3 richiama lo snapshot e K1+K3 lo salva; seguono Undo, Redo e Clear, che toglie le linee ma conserva suoni, snapshot e possibilità di annullare.
+In Lines e Intersections E2 sceglie il parametro ed E3 il valore; sono gli stessi di EDIT. K2 riporta la voce al primo step, K3 commuta chance, ratchet, mute, solo, LFO e LFO hold. Girare chance o ratchet li accende. In Memory K3 richiama lo snapshot e K1+K3 lo salva; seguono Undo, Redo e Clear, che toglie le linee ma conserva suoni, snapshot e possibilità di annullare.
 
 ### Generazione
 
@@ -140,15 +144,7 @@ Ogni riga corrisponde alla sua traccia:
 | 8 | Separatore |
 | 9–15 | ×2, ×1, ÷2, ÷3, ÷4, ÷6, ÷8 |
 
-Sotto il titolo `LINES` lo schermo ha cinque righe:
-
-1. Movimento e rate corrente. `MUTE` e `SOLO` compaiono soltanto quando attivi.
-2. Uscita della traccia; per n.b. compare anche la voce selezionata, per esempio `n.b.: fluid 1` o `n.b. + MIDI: fluid 1`.
-3. Probabilità con origine `BASE`, `LFO` o `HOLD`, ed eventuale `off`.
-4. Ratchet con origine `BASE`, `LFO` o `HOLD`, ed eventuale `off` / `INT`.
-5. In grigio, soltanto le altre destinazioni LFO assegnate alla traccia: **O** = ottava, **T** = trasposizione in semitoni, **L** = durata della nota in millisecondi, **V** = velocity. Esempio: `O+1 T-12 L120 V96`. Un asterisco segnala un valore congelato, per esempio `O+1*`. Se non ci sono queste destinazioni attive, la riga resta vuota.
-
-I nomi delle voci troppo lunghi sono abbreviati con `...` per rimanere nello schermo.
+Sullo schermo ogni parametro ha la sua riga. `75% off` è un valore pronto ma spento, `LFO 62%` un valore che si muove, `HOLD 62%` uno congelato. `2 int` nel ratchet indica che il numero vale solo per il retrigger alle intersezioni. In basso compaiono le altre destinazioni LFO assegnate: **O** ottava, **T** trasposizione, **L** durata in millisecondi, **V** velocity. Un asterisco segnala un valore congelato, per esempio `O+1*`.
 
 La pressione lunga dura circa **450 ms**, come il solo. Blocca/sblocca il valore e rimane attiva dopo il rilascio. Il tap mantiene il comportamento precedente. Una pressione lunga non esegue anche il tap. Il freeze scatta al raggiungimento dei 450 ms e conserva il valore dell’ultimo step campionato. Non attiva da solo probabilità o ratchet: i loro interruttori restano separati. Il retrigger alle intersezioni ha invece un’attivazione indipendente, spiegata sotto.
 
@@ -165,13 +161,13 @@ La pressione lunga dura circa **450 ms**, come il solo. Blocca/sblocca il valore
 
 I pad disponibili sono tenui, l'azione selezionata è luminosa. Premi di nuovo un'azione selezionata per disattivarla: non c'è un tasto “none”. Le righe vuote restano spente. **Attivo: luminosità piena e fissa**, come gli altri pad selezionati. **Freeze: lampeggio netto acceso/spento, due volte al secondo**, indipendente dal clock e presente anche in stop. Disattivato senza freeze: tenue. Il lampeggio segnala un valore congelato anche se il suo utilizzo è disattivato; lo schermo in quel caso mostra `off`. Il pad LFO 14 lampeggia quando almeno una destinazione della traccia è congelata.
 
-L'anteprima sul tasto 15 mantiene visibile il disegno durante il play mentre le intersezioni restano modificabili sulla Grid. E1 seleziona la traccia, E2/E3 la spostano. Sulla Canvas E2/E3 spostano tutte le linee.
+L'anteprima sul tasto 15 mantiene visibile il disegno durante il play mentre le intersezioni restano modificabili sulla Grid. Finché tieni il tasto, E1 seleziona la traccia ed E2/E3 la spostano.
 
-Le ultime righe dello schermo mostrano ora informazioni della traccia selezionata, senza i promemoria `pad 14` e `hold 15`:
+Sullo schermo:
 
-- `LFO ON`, `LFO off`, oppure `LFO HOLD 1/2`: una destinazione congelata su due assegnate. Il conteggio riguarda parametri distinti, non il numero di oscillatori.
+- `LFO hold 1/2`: una destinazione congelata su due assegnate. Il conteggio riguarda parametri distinti, non il numero di oscillatori.
 - Una riga come `/3  P75%  R2`: rate, probabilità e ratchet correnti dell’LFO, oppure i valori di base se non modulati. `Poff` e `Roff` indicano controlli disattivati; `R2 int` indica retrigger soltanto alle intersezioni, con due ripetizioni.
-- `LFO ON no targets` segnala master acceso ma nessuna destinazione attiva. Una pressione lunga in questo stato non crea un falso freeze.
+- `LFO hold` con `no targets` segnala che non c'è nessuna destinazione attiva. Una pressione lunga in questo stato non crea un falso freeze.
 
 In entrambe le pagine i numeri seguono l’LFO **in tempo reale**, con un aggiornamento visivo di circa 10 volte al secondo, indipendente dal rate della traccia. I valori congelati restano fermi mentre gli altri continuano a cambiare. Gli LFO in secondi liberi continuano a essere visibili anche in stop; quelli sincronizzati seguono il clock Norns quando avanza.
 

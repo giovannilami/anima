@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- Play without a Grid. Anima looks for a Grid when it starts: with one, it opens as before; without one, it opens five norns pages (Canvas, Material, Lines, Intersections, Memory) with a generated figure of up to four lines. EDIT > GENERATE > controls overrides the choice.
+- One set of norns pages with and without a Grid: Canvas, Material, Lines, Intersections and Memory, with the gestures of debito. Grid pads keep their commands; pads and screen share page and voice.
+- Keys and encoders change with a Grid too: K3 on Canvas generates instead of clearing (Clear is in Memory), E2/E3 on Lines and Intersections edit parameters instead of moving the line, and K2 resets on the beat.
+- Play without a Grid. If none is connected at start, Anima opens stopped with a generated figure of up to four lines.
 - Generate lines for a requested number of meetings per bar, forecast from their real timing, and place them on the beat.
 - Fix: moving one line across others no longer leaves their silent steps switched on.
 - Add a 2.8-second opening clip, drawn from the real meetings of four Anima lines. Any key, encoder or Grid press skips it and keeps its normal action.

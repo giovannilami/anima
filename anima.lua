@@ -16,20 +16,17 @@
 -- 13: Canvas, 14: Lines, 15: Intersections.
 -- Intersections: hold column 15 to preview a track on screen.
 --
--- E2 / E3 : move sequencers
--- K2 / K3 : reset / clear
---
--- Without a Grid, anima starts
--- in its norns pages:
--- K1+E1 page, K1+K2 play,
--- E1 voice, K3 generate
+-- On norns, with or without Grid:
+-- K1+E1 page, E1 voice
+-- E2 / E3 : move or edit
+-- K2 reset, K3 generate
+-- K1+K2 play, K1+K3 undo
 
 local Lifecycle = include('anima/lib/lifecycle')
 Lifecycle.stop_stale_lfos(metro)
 local constants = include('anima/lib/constants')
 local parameters = include('anima/lib/parameters')
 local animator = include('anima/lib/animator')
-local ui = include('anima/lib/ui')
 local GRID = include('anima/lib/Grid')
 local Outputs = include('anima/lib/outputs')
 local Modulation=include('anima/lib/modulation')
@@ -57,7 +54,7 @@ function pulse()
     tick = clock.get_beats and math.floor(clock.get_beats()*8+0.5) or tick+1
     if startOnBeat and tick%Panel.TICKS_PER_BEAT == 0 then startOnBeat = false end
     if playing and not startOnBeat then
-      if panel and panel.active then panel:onTick(tick) end
+      if panel then panel:onTick(tick) end
       animator.count()
     end
   end
@@ -115,20 +112,22 @@ function init()
     background=function(fn)
       clock.run(function() fn(function() clock.sleep(0.002) end) end)
     end,
-    clearGrid=function() g:all(0); g:refresh() end,
+    hasGrid=function() return g.device ~= nil end,
     later=function(seconds,fn) clock.run(function() clock.sleep(seconds); fn() end) end
   })
   animator.panel = panel
   animator.onMeeting = function(position,seqs) panel:onMeeting(position,seqs) end
-  panel:detect(g.device ~= nil)
-  if panel.active then
+  animator.grid.onView = function(view) panel:onView(view) end
+  animator.grid.onCell = function(x,y) panel:onCell(x,y) end
+  -- With a Grid the script opens empty and running, ready to be drawn on.
+  -- Without one it opens stopped, on a generated figure.
+  if not panel.hasGrid() then
     playing = false
     panel:generate(true)
     animator.history:clear()
   end
   local handleGridKey = animator.grid:createKeyHandler()
   gridKeyHandler = function(x,y,z)
-    if panel.active then return end
     if z == 1 then endIntro() end
     return handleGridKey(x,y,z)
   end
@@ -138,7 +137,7 @@ function init()
   clock.transport.stop = function() playing = false; animator.outputs:panic() end
   clock.transport.start = function()
     startOnBeat = false
-    if panel.active then animator.align() else animator.reset(1) end
+    if not panel.hasGrid() then animator.align() else animator.reset(1) end
     playing = true
   end
   startIntro()
@@ -147,66 +146,29 @@ end
 
 function animator.redraw()
   if animator.closing or animator.updating or not animator.grid then return end
-  if panel and panel.active then
-    redraw()
-  elseif animator.grid.view == 1 then
+  if animator.grid.view == 1 then
     animator.resetStepLevels()
-    animator.grid:redraw()
-    redraw()
   else
     animator.setStepLevels(animator.sequencers[animator.grid.selected])
-    animator.grid:redraw()
-    redraw()
   end
+  animator.grid:redraw()
+  redraw()
 end
 
 function redraw()
   if animator.closing or animator.updating then return end
   if intro and intro:draw(util.time() - introStarted) then return end
-  if panel and panel.active then return panelUi.redraw(panel) end
-  ui.redraw(animator.stepLevels, animator.grid, animator.showIntroText)
+  if panel then panelUi.redraw(panel) end
 end
 
 function key(n, z)
   if z == 1 then endIntro() end
-  if panel.active then return panel:key(n, z) end
-  if z == 1 then
-    if n == 2 then
-      animator.reset(animator.grid.view)
-      animator.redraw()
-    elseif n == 3 then
-      animator.history:perform('clear',function() animator.clear(animator.grid.view) end)
-      animator.redraw()
-    end
-  end
+  panel:key(n, z)
 end
 
 function enc(n, delta)
   endIntro()
-  if panel.active then return panel:enc(n, delta) end
-  local selectedOnly = animator.grid.view ~= constants.PAGE_CANVAS
-  if n == 1 and selectedOnly then
-    animator.grid.selected = util.clamp(animator.grid.selected + delta, 1, 8)
-    animator.redraw()
-  elseif n == 2 then
-    if selectedOnly then
-      animator.history:perform('move-y-'..animator.grid.selected,function()
-        animator.moveSequence(animator.grid.selected, 'y', delta, constants.CANVAS_HEIGHT) end,0.35)
-    else
-      animator.history:perform('move-y-all',function()
-        animator.moveSequencers('y', delta, constants.CANVAS_HEIGHT) end,0.35)
-    end
-    animator.redraw()
-  elseif n == 3 then
-    if selectedOnly then
-      animator.history:perform('move-x-'..animator.grid.selected,function()
-        animator.moveSequence(animator.grid.selected, 'x', delta, constants.CANVAS_LENGTH) end,0.35)
-    else
-      animator.history:perform('move-x-all',function()
-        animator.moveSequencers('x', delta, constants.CANVAS_LENGTH) end,0.35)
-    end
-    animator.redraw()
-  end
+  panel:enc(n, delta)
 end
 
 function cleanup()

@@ -64,19 +64,57 @@ end
 local count=0
 local function pass(name) count=count+1;print('PASS '..name) end
 
--- With a Grid nothing changes.
+-- With a Grid: empty, running, and the same norns pages.
 local a=start(true)
-assert(not a.panel.active and shown('anima / CANVAS') and #a.sequencers==0)
-enc(1,1);assert(a.grid.view==1);tap(3);assert(#a.sequencers==0)
-params:lookup_param('anima_generate'):bang()
-assert(#a.sequencers==0,'generation belongs to the norns pages')
-pass('a Grid at start opens the original Canvas')
+local p=a.panel
+local function pad(x,y) device.key(x,y,1);device.key(x,y,0) end
+local function gridPage(x) device.key(16,8,1);pad(x,8);device.key(16,8,0) end
+assert(p.isPlaying() and shown('canvas') and shown('Hold 2 pads to draw') and #a.sequencers==0)
+for row=1,2 do device.key(1,row,1);device.key(4,row,1);device.key(4,row,0);device.key(1,row,0) end
+assert(#a.sequencers==2)
+pass('a Grid at start opens an empty running Canvas')
+-- Page and voice are shared, whichever side changes them.
+gridPage(14);assert(a.grid.view==2 and p.page==3 and shown('lines'))
+gridPage(15);assert(a.grid.view==3 and p.page==4 and shown('intersections'))
+gridPage(13);assert(a.grid.view==1 and p.page==1)
+for page,view in ipairs({1,1,2,3,1}) do
+  assert(p.page==page and a.grid.view==view,'page '..page)
+  hold(1,function() enc(1,1) end)
+end
+hold(1,function() enc(1,-3) end);assert(p.page==2);gridPage(13);assert(p.page==1,'Canvas pad leaves Material')
+gridPage(14);pad(10,2);assert(p.voice==2 and params:get('seq2rate')==2)
+enc(1,-1);assert(p.voice==1 and a.grid.selected==1)
+pass('pads and encoders share page and voice')
+-- Chance and ratchet: pads 6 and 7 and the screen use one switch and one value.
+enc(2,-9);enc(2,2);enc(3,-15);assert(params:get('seq1probability')==60 and params:get('seq1probabilityEnabled')==2)
+pad(7,1);assert(params:get('seq1probabilityEnabled')==1 and shown('60% off'))
+tap(3);assert(params:get('seq1probabilityEnabled')==2 and shown('60%'))
+pass('pads and K3 switch the same chance')
+-- In Material the drawing pads keep their gesture and the screen follows.
+hold(1,function() enc(1,-1) end);assert(p.page==2)
+local before=a.on[16+3];pad(3,2)
+assert(a.on[16+3]~=before and p.voice==2 and p.step==3)
+pad(13,8);assert(a.on[16+3]==before,'undo pad')
+pass('Material follows the drawing pads')
+-- A held preview moves only its track; leaving the page by encoder ends it.
+gridPage(15);device.key(15,2,1);assert(shown('TRACK 2'))
+local y=a.sequencers[2].steps[1].y;enc(2,1);assert(a.sequencers[2].steps[1].y==y%7+1 and a.sequencers[1].steps[1].y==1)
+hold(1,function() enc(1,-9) end);assert(p.page==1 and a.grid.view==1 and not a.grid.previewKey)
+local lines=#a.sequencers;device.key(15,2,0);assert(#a.sequencers==lines and not shown('TRACK 2'))
+pass('a held preview ends cleanly when the page changes')
+-- Up to eight voices with a Grid.
+for row=3,7 do device.key(8,row,1);device.key(11,row,1);device.key(11,row,0);device.key(8,row,0) end
+enc(1,20);assert(p.voice==8);tap(3);while p:waiting() do pulser=pulseTask();ticks(1) end
+assert(#a.sequencers==8)
+enc(1,-20);tap(3);while p:waiting() do ticks(1) end;assert(#a.sequencers==4)
+pad(13,8);assert(#a.sequencers==8,'the undo pad brings the drawing back')
+pass('generation works beside drawing and the undo pad covers it')
 cleanup()
 
 -- Without one the generative pages open, with a silent figure ready.
 a=start(false);pulser=pulseTask()
-local p=a.panel
-assert(p.active and #a.sequencers==4 and shown('canvas stop') and #a.history.undoStack==0)
+p=a.panel
+assert(#a.sequencers==4 and shown('canvas stop') and #a.history.undoStack==0)
 ticks(40);assert(#log==0,'starts at rest')
 pass('no Grid opens a stopped generated figure of four lines')
 
@@ -161,14 +199,14 @@ key(2,1);now=now+0.6;key(2,0);assert(snapshotOf(a)==still,'long K2 is only a mod
 local rate=a.sequencers[1].rate
 hold(2,function() enc(2,1) end)
 assert(a.sequencers[1].rate==rate+1 and params:get('seq1rate')==rate+1 and snapshotOf(a)==still)
-hold(3,function() enc(2,-30) end);assert(params:get('seq1probability')==70 and params:get('seq1probabilityEnabled')==2)
-hold(3,function() enc(2,40) end);assert(params:get('seq1probabilityEnabled')==1)
+hold(3,function() enc(2,-30) end);assert(params:get('seq1probability')==45 and params:get('seq1probabilityEnabled')==2)
+hold(3,function() enc(2,90) end);assert(params:get('seq1probability')==100)
 hold(3,function() for _=1,8 do enc(3,1);for _,s in ipairs(a.sequencers[1].steps) do assert(s.x>=1 and s.x<=16 and s.y>=1 and s.y<=7) end end end)
 assert(#a.sequencers==4,'a used K3 does not generate')
 pass('Material sculpts steps, rate, chance and angle')
 
 -- Undo from the keys covers generation and shape.
-local before=snapshotOf(a);now=now+1
+before=snapshotOf(a);now=now+1
 tap(3);assert(snapshotOf(a)~=before,'K3 redraws the line at once when stopped')
 hold(1,function() tap(3) end);assert(snapshotOf(a)==before)
 params:set('seq2velocity',55);p:generate(true)
@@ -218,7 +256,7 @@ pass('Memory stores, recalls, clears and restores')
 
 -- Save, reload, and doodles with more than four lines.
 assert(saveDoodle('panel-test'));p:generate(true);loadDoodle(arg[2]..'/panel-test.doodle')
-assert(snapshotOf(a)==stored and p.active)
+assert(snapshotOf(a)==stored)
 for i=#a.sequencers+1,8 do a.addNewSequence({{x=i,y=1},{x=i,y=2}}) end
 assert(saveDoodle('panel-eight'));p:generate(true);assert(#a.sequencers==4)
 loadDoodle(arg[2]..'/panel-eight.doodle');assert(#a.sequencers==8)
@@ -234,14 +272,12 @@ a.moveSequencersPos('x',4,16)
 assert(a.sequencers[1].steps[1].x==(x+2)%16+1,'edit survives the next LFO move')
 pass('general LFO follows edits')
 
--- Switching by hand, both ways.
-local sent=frames();redraw();assert(frames()==sent,'no Grid frames in the norns pages')
-params:set('anima_surface',2);assert(not p.active and shown('anima / CANVAS'))
-device.key(1,8,1);device.key(1,8,0)
-params:set('anima_surface',3);assert(p.active)
-local lines=#a.sequencers;device.key(1,1,1);device.key(3,1,1);device.key(3,1,0);device.key(1,1,0)
-assert(#a.sequencers==lines,'pads rest while norns plays')
-pass('EDIT switches the controls while running')
+-- A Grid plugged in later works at once.
+hold(1,function() enc(1,-9) end)
+device.device={};local lines=#a.sequencers
+params:set('anima_lines',4);redraw();device.key(1,8,1);device.key(1,8,0);gridPage(14);assert(p.page==3);gridPage(13)
+device.device=nil
+pass('a Grid connected later joins the running script')
 
 -- Random handling must never break the script or the cell counts.
 hold(1,function() enc(1,-9) end)

@@ -11,6 +11,7 @@ local Settings=include('lib/track_settings')
 local Mod=include('lib/modulation')
 local now,bpm,tasks,timers,serial,playing,nextTick,a,key
 local leds,frames,texts,notes,bursts,drawn,screenUpdates
+local values
 local device={all=function() leds={} end,led=function(_,x,y,value) leds[y*100+x]=value end,
  refresh=function()
   local copy={};for k,v in pairs(leds) do copy[k]=v end
@@ -19,6 +20,7 @@ local device={all=function() leds={} end,led=function(_,x,y,value) leds[y*100+x]
 grid={connect=function() return device end}
 local cursorY,screenLevel=0,15
 screen=setmetatable({clear=function() texts={};drawn={} end,
+ text_right=function(value) texts[#texts+1]=value;if drawn[cursorY] then values[drawn[cursorY].text]=value end end,
  level=function(level) screenLevel=level end,move=function(x,y) cursorY=y end,
  text_extents=function(value) return #value*4 end,
  update=function() screenUpdates=screenUpdates+1 end,
@@ -26,7 +28,15 @@ screen=setmetatable({clear=function() texts={};drawn={} end,
  {__index=function() return function() end end})
 local Grid=include('lib/Grid')
 local Outputs=include('lib/outputs')
-local UI=include('lib/ui')
+local UI=include('lib/panel_ui')
+local Panel=include('lib/panel')
+local panel
+-- The value shown on the right of a row, by its label.
+values={}
+local function draw()
+ panel.page=({Panel.CANVAS,Panel.LINES,Panel.INTERSECTIONS})[a.grid.view]
+ UI.redraw(panel)
+end
 util.time=function() return now end
 local function resume(id)
  local task=tasks[id];local ok,delay=coroutine.resume(task.co);assert(ok,delay)
@@ -67,8 +77,10 @@ local function setup(tempo,rate,shape,free)
  a.modulation=Mod.new{time=function() return now end,beats=function() return now/clock.get_beat_sec() end,
   random=function() return (math.floor(now*37)%13)/12 end}
  a.grid=Grid.new(a);a.grid.view=2
- a.redraw=function() a.grid:redraw();UI.redraw(a.stepLevels,a.grid,false) end
- key=a.grid:createKeyHandler();a.grid:startFeedback(function() UI.redraw(a.stepLevels,a.grid,false) end)
+ panel=Panel.new(a,{hasGrid=function() return true end,isPlaying=function() return playing end,time=function() return now end})
+ a.history={undoStack={},redoStack={}}
+ a.redraw=function() a.grid:redraw();draw() end
+ key=a.grid:createKeyHandler();a.grid:startFeedback(draw)
  a.notes={};for i=1,112 do a.notes[i]=60 end
  a.addNewSequence({{x=1,y=1},{x=2,y=1},{x=3,y=1}})
  for i=1,3 do a.on[i]=1 end
@@ -211,16 +223,15 @@ end
 tests['screen distinguishes actual values BASE LFO HOLD off and intersection-only use']=function()
  local seq,set=setup(120,1,3,false);advance(0.2);hold(6,1)
  local held=a.modulation.state[1].held.ratchet;a.redraw()
- assert(table.concat(texts,'|'):find('ratchet '..held..' HOLD',1,true))
- assert(drawn[32].text=='internal synth' and drawn[63].text:find('V',1,true))
- tap(6,1);a.redraw();assert(table.concat(texts,'|'):find('HOLD off',1,true))
- set('rhythm',3);a.redraw();assert(table.concat(texts,'|'):find('HOLD INT',1,true))
+ assert(values.Ratchet=='HOLD '..held and drawn[62].text:find('V',1,true))
+ tap(6,1);a.redraw();assert(values.Ratchet=='HOLD '..held..' off')
+ set('rhythm',3);a.redraw();assert(values.Ratchet=='HOLD '..held..' int')
  a.grid.view=3;a.redraw();local info=table.concat(texts,'|')
- assert(info:find('HOLD 1/2',1,true))
+ assert(values['LFO hold']=='1/2')
  assert(info:find('x2  Poff  R'..held..' int',1,true),'intersection readout shows effective values and gates')
  assert(not info:find('pad 14',1,true) and not info:find('hold 15',1,true),'no shortcut hints in status rows')
- a.grid.view=2;hold(6,1);a.redraw();assert(table.concat(texts,'|'):find(' LFO INT',1,true))
- set('modEnabled',1);a.redraw();assert(table.concat(texts,'|'):find('ratchet 2 BASE INT',1,true));finish()
+ a.grid.view=2;hold(6,1);a.redraw();assert(values.Ratchet:find('^LFO %d int$'))
+ set('modEnabled',1);a.redraw();assert(values.Ratchet=='2 int');finish()
 end
 tests['navigation cancels pending holds and ownership change retires feedback timer only']=function()
  setup(120,1,3,false);stop();key(6,1,1);advance(0.2)
@@ -257,7 +268,7 @@ tests['long press without a mapping never signals a freeze or accidentally perfo
  finish()
 end
 
-tests['Lines has movement flags output probability ratchet and a grey row of mapped extras']=function()
+tests['Lines has movement flags output probability ratchet and a row of mapped extras']=function()
  local seq,set=setup(120,1,3,false);stop()
  set('muted',2);set('solo',2);set('direction',3)
  set('lfo1Dest1',6);set('lfo1Dest1Min',-4);set('lfo1Dest1Max',4)
@@ -265,36 +276,34 @@ tests['Lines has movement flags output probability ratchet and a grey row of map
  set('lfo2Enabled',2);set('lfo2Dest1',4);set('lfo2Dest1Min',5);set('lfo2Dest1Max',4000)
  set('lfo2Dest2',3);set('lfo2Dest2Min',1);set('lfo2Dest2Max',127)
  a.redraw()
- assert(drawn[21].text=='pendulum x2 MUTE SOLO')
- assert(drawn[32].text=='internal synth')
- assert(drawn[43].text=='prob 75% BASE off')
- assert(drawn[54].text=='ratchet 2 BASE')
- local footer=drawn[63].text
+ assert(values.Direction=='pendulum' and values.Rate=='x2' and values.Mute=='on')
+ assert(values.Chance=='75% off' and values.Ratchet=='2')
+ local footer=drawn[62].text
  for _,label in ipairs({'O','T','L','V'}) do assert(footer:find(label,1,true)) end
- assert(drawn[63].level==5,'footer remains grey')
- set('muted',1);set('solo',1);a.redraw();assert(drawn[21].text=='pendulum x2')
+ -- Every value can be scrolled into view; the last rows follow the output.
+ local function select(row) panel.field[Panel.LINES]=row;a.redraw() end
+ select(8);assert(values.Solo=='on' and values.Octave:find('^LFO [+-]%d'))
  params:lookup_param('seq1nb').options[1]='fluid 1'
- set('output',3);assert(drawn[32].text=='n.b.: fluid 1')
- set('output',9);assert(drawn[32].text=='n.b. + MIDI: fluid 1')
+ set('output',3);select(20);assert(values.Output=='n.b.' and values['n.b. voice']=='fluid 1')
  params:lookup_param('seq1nb').options[1]=string.rep('long voice name ',6)
- a.redraw();assert(#drawn[32].text<=30 and drawn[32].text:sub(-3)=='...','long voice names fit')
- set('output',10);assert(drawn[32].text=='internal synth + MIDI')
+ a.redraw();assert(#values['n.b. voice']<=18,'long voice names fit')
+ set('output',10);a.redraw();assert(values.Output:find('internal synth',1,true))
  set('lfo1Dest1',1);set('lfo1Dest2',1);set('lfo2Dest1',1);set('lfo2Dest2',1)
- assert(drawn[63].text=='','no unrelated base values in LFO footer')
+ a.redraw();assert(drawn[62].text=='K2 reset','no unrelated base values in the footer')
  finish()
 end
 tests['live LFO readings refresh both pages while stopped without extra Grid frames']=function()
  local seq,set=setup(120,7,3,false)
  set('probabilityEnabled',2);set('probability',100)
  advance(1.02);stop();local applied=a.modulation.applied[1]
- a.grid.view=2;a.redraw();local first=drawn[63].text
+ a.grid.view=2;a.redraw();local first=drawn[62].text
  frames={};screenUpdates=0;advance(0.2)
- assert(drawn[63].text~=first,'velocity changes without new steps or encoder gestures')
+ assert(drawn[62].text~=first,'velocity changes without new steps or encoder gestures')
  assert(#frames==0 and a.modulation.applied[1]==applied)
  assert(screenUpdates>=1 and screenUpdates<=3)
  set('lfo1Dest2',2);set('lfo1Dest2Min',0);set('lfo1Dest2Max',100)
- a.grid.view=3;a.redraw();first=drawn[63].text;advance(0.2)
- assert(drawn[63].text~=first,'Intersections shows live probability and ratchet')
+ a.grid.view=3;a.redraw();first=drawn[62].text;advance(0.2)
+ assert(drawn[62].text~=first,'Intersections shows live probability and ratchet')
  a.grid.previewKey=31;screenUpdates=0;advance(0.3)
  assert(screenUpdates==0,'live readouts do not replace a held track drawing')
  a.grid.previewKey=nil;a.grid.navHeld=true;advance(0.3);assert(screenUpdates==0)
@@ -304,13 +313,13 @@ end
 tests['frozen readings stay fixed while other destinations move and freeze captures the audible step']=function()
  local seq,set=setup(120,7,3,false);advance(1.02)
  local audible=a.modulation.applied[1].ratchet;stop();a.redraw()
- local before=drawn[54].text
- advance(0.2);assert(drawn[54].text~=before,'live ratchet moves between slow steps')
+ local before=values.Ratchet
+ advance(0.2);assert(values.Ratchet~=before,'live ratchet moves between slow steps')
  hold(6,1);assert(a.modulation.state[1].held.ratchet==audible)
- local heldText=drawn[54].text;local moving=drawn[63].text
- advance(0.2);assert(drawn[54].text==heldText and drawn[63].text~=moving)
- a.grid.view=3;hold(14,1);local allHeld=drawn[63].text
- advance(0.7);a.redraw();assert(drawn[63].text==allHeld)
+ local heldText=values.Ratchet;local moving=drawn[62].text
+ advance(0.2);assert(values.Ratchet==heldText and drawn[62].text~=moving)
+ a.grid.view=3;hold(14,1);local allHeld=drawn[62].text
+ advance(0.7);a.redraw();assert(drawn[62].text==allHeld)
  assert(a.modulation.applied[1].ratchet==audible,'display never resamples the audible step')
  finish()
 end

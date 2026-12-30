@@ -1,4 +1,5 @@
--- Playing anima from norns alone: pages, keys and encoders.
+-- The norns pages, keys and encoders. They are the same with and without a
+-- Grid; pads and screen show one shared page and one shared voice.
 -- The gestures follow debito: K1+E1 changes page, E1 chooses the voice,
 -- K2 and K3 act on release after a short tap and modify the encoders when held.
 local C = include('anima/lib/constants')
@@ -7,28 +8,28 @@ local Figure = include('anima/lib/figure')
 local W,H = C.CANVAS_LENGTH,C.CANVAS_HEIGHT
 local P = {}; P.__index = P
 
-P.VOICES = 4
+P.VOICES = 4       -- generated lines, and lines without a Grid
+P.GRID_VOICES = 8
 P.TAP_SECONDS = 0.5
 P.TICKS_PER_BEAT = 8
 P.pages = {'canvas','material','lines','intersections','memory'}
 P.CANVAS,P.MATERIAL,P.LINES,P.INTERSECTIONS,P.MEMORY = 1,2,3,4,5
 P.memoryFields = {'Snapshot','Undo','Redo','Clear'}
+-- Material and Memory have no pads of their own: Canvas stays under the hand.
+local views = {C.PAGE_CANVAS,C.PAGE_CANVAS,C.PAGE_LINES,C.PAGE_INTERSECTIONS,C.PAGE_CANVAS}
+local pageOfView = {P.CANVAS,P.LINES,P.INTERSECTIONS}
 local MIXED_RATES = {2,2,3,3,4,5}
 local clamp = util.clamp
 
 function P.new(animator,options)
   return setmetatable({animator=animator,setPlaying=options.setPlaying,isPlaying=options.isPlaying,
-    clearGrid=options.clearGrid,background=options.background,    time=options.time or util.time,later=options.later,
-    active=false,page=1,voice=1,all=true,step=1,field={[3]=1,[4]=1,[5]=1},snapshot=1,
+    hasGrid=options.hasGrid,background=options.background,    time=options.time or util.time,later=options.later,
+    page=1,voice=1,all=true,step=1,field={[3]=1,[4]=1,[5]=1},snapshot=1,
     k1=false,down={},tick=0,pending={},meetings={},lineMeetings={}},P)
 end
 
 function P.addParams(animator)
-  params:add_group('GENERATE','GENERATE (without grid)',13)
-  -- Chosen at every start; a PSET must not decide which hardware is present.
-  params:add_option('anima_surface','controls',{'auto','grid','norns'},1)
-  params:set_save('anima_surface',false)
-  params:set_action('anima_surface',function() if animator.panel then animator.panel:detect() end end)
+  params:add_group('GENERATE','GENERATE',16)
   params:add_trigger('anima_generate','generate figure')
   params:set_action('anima_generate',function() if animator.panel then animator.panel:generate(true) end end)
   params:add_number('anima_lines','lines',1,P.VOICES,P.VOICES)
@@ -37,41 +38,42 @@ function P.addParams(animator)
   params:add_number('anima_longest','longest line',2,W,12)
   params:add_option('anima_rates','rates',{'keep','all x1','mixed'},3)
   params:add_option('anima_actions','intersections',{'keep','harmony','harmony + rhythm'},2)
-  for i=1,P.VOICES do params:add_number('anima_hits'..i,'hits V'..i,0,W,5) end
+  for i=1,P.GRID_VOICES do params:add_number('anima_hits'..i,'hits V'..i,0,W,5) end
   params:add_trigger('anima_undo','undo')
   params:set_action('anima_undo',function() if animator.panel then animator.panel:travel(false) end end)
 end
 
--- 'auto' looks for a Grid once, when the script starts.
-function P:detect(device)
-  if device~=nil then self.found=device end
-  local choice=params:get('anima_surface')
-  local active=choice==3 or (choice==1 and not self.found)
-  if active==self.active then return end
-  self.active=active
-  self.down={}
-  self:cancel()
-  self.animator.grid.view=C.PAGE_CANVAS
-  if active then
-    if self.clearGrid then self.clearGrid() end
-    self:setVoice(self.animator.grid.selected)
+-- One page for screen and pads.
+function P:setPage(page)
+  self.page=clamp(page,1,#P.pages)
+  self.animator.grid:showView(views[self.page])
+end
+function P:onView(view) self.page=pageOfView[view];self.down={} end
+-- A pad pressed on the drawing brings Material to that line and step.
+function P:onCell(x,y)
+  if self.page~=P.MATERIAL then return end
+  local first=self.voice
+  for offset=0,#self.animator.sequencers-1 do
+    local voice=(first-1+offset)%#self.animator.sequencers+1
+    for i,s in ipairs(self:sequence(voice).steps) do
+      if s.x==x and s.y==y then self:setVoice(voice);self.step=i;return end
+    end
   end
-  self.animator.redraw()
 end
 
 function P:message(value)
   self.status,self.statusUntil=value,self.time()+1.2
-  if self.later then self.later(1.25,function() if self.active then self.animator.redraw() end end) end
+  if self.later then self.later(1.25,self.animator.redraw) end
 end
 function P:currentStatus()
   if self.status and self.time()<self.statusUntil then return self.status end
 end
 
 function P:sequence(i) return self.animator.sequencers[i or self.voice] end
--- Loaded doodles can hold up to eight lines; they all stay reachable.
+-- Lines already there stay reachable, whatever the number.
 function P:lastVoice()
   local count=#self.animator.sequencers
-  return math.max(count,math.min(P.VOICES,count+1))
+  return math.max(count,math.min(self.hasGrid() and P.GRID_VOICES or P.VOICES,count+1))
 end
 function P:setVoice(i)
   self.voice=clamp(i,1,self:lastVoice())
@@ -82,6 +84,8 @@ end
 
 -- A recalled scene or a loaded doodle can hold fewer lines or shorter ones.
 function P:refresh()
+  -- Pads can choose a voice too.
+  if self.animator.grid.selected~=self.voice then self:setVoice(self.animator.grid.selected) end
   local seq=self:sequence()
   if self.voice>self:lastVoice() or self.step>(seq and seq.length or 1) then self:setVoice(self.voice) end
 end
@@ -92,46 +96,58 @@ end
 
 function P:set(key,value,voice) params:set(Settings.id(voice or self.voice,key),value) end
 
--- Chance and ratchet each join a switch and a value in one readable control.
-function P.chance(seq) return seq.probabilityEnabled and seq.probability or 100 end
-function P:changeChance(d)
-  local value=clamp(P.chance(self:sequence())+d,0,100)
-  self:set('probability',value);self:set('probabilityEnabled',value<100 and 2 or 1)
+-- Chance and ratchet have a switch and a value, on the pads as here: turning
+-- sets the value and switches on, K3 only switches.
+function P:changeSwitched(key,d,low,high)
+  self:set(key,clamp(self:sequence()[key]+d,low,high))
+  self:set(key..'Enabled',2)
 end
-local ratchets={'off','0','1','2','3','4'}
-function P.ratchet(seq) return seq.ratchetEnabled and seq.ratchet+2 or 1 end
-P.ratchetNames=ratchets
-
+local function switched(key,label,low,high,suffix)
+  return {key=key,label=label,
+    format=function(value,seq)
+      local state=seq[key..'Enabled'] and '' or (key=='ratchet' and seq.rhythm==3 and ' int' or ' off')
+      return value..(suffix or '')..state
+    end,
+    change=function(self,seq,d) self:changeSwitched(key,d,low,high) end,
+    press=function(self,seq) self:set(key..'Enabled',seq[key..'Enabled'] and 1 or 2) end}
+end
 local function option(key,label,names)
-  return {key=key,label=label,read=function(seq) return names[seq[key]] end,
+  return {key=key,label=label,format=function(value) return names[value] end,
     change=function(self,seq,d) self:set(key,clamp(seq[key]+d,1,#names)) end}
 end
 local function switch(key,label)
-  return {key=key,label=label,read=function(seq) return seq[key] and 'on' or 'off' end,
+  return {key=key,label=label,format=function(value) return value and 'on' or 'off' end,
     change=function(self,seq,d) self:set(key,d>0 and 2 or 1) end,
     press=function(self,seq) self:set(key,seq[key] and 1 or 2) end}
 end
 local function number(key,label,low,high,scale,suffix)
-  return {key=key,label=label,read=function(seq) return seq[key]..(suffix or '') end,
+  return {key=key,label=label,format=function(value) return value..(suffix or '') end,
     change=function(self,seq,d) self:set(key,clamp(seq[key]+d*(scale or 1),low,high)) end}
 end
-local lineFields={
-  option('rate','Rate',C.RATE_LABELS),
-  option('direction','Direction',C.DIRECTIONS),
-  {key='probability',label='Chance',read=function(seq) return P.chance(seq)..'%' end,
-    change=function(self,seq,d) self:changeChance(d) end},
-  {key='ratchet',label='Ratchet',read=function(seq) return ratchets[P.ratchet(seq)] end,
-    change=function(self,seq,d)
-      local value=clamp(P.ratchet(seq)+d,1,#ratchets)
-      if value>1 then self:set('ratchet',value-2) end
-      self:set('ratchetEnabled',value>1 and 2 or 1)
-    end},
-  switch('muted','Mute'),switch('solo','Solo'),
-  number('transpose','Transpose',-48,48),
-  number('velocity','Velocity',1,127),
-  number('duration','Note length',5,4000,5,' ms'),
-  option('output','Output',Settings.routeNames),
-}
+local rate=option('rate','Rate',C.RATE_LABELS)
+local direction=option('direction','Direction',C.DIRECTIONS)
+local chance=switched('probability','Chance',0,100,'%')
+local ratchet=switched('ratchet','Ratchet',0,4)
+local mute,solo=switch('muted','Mute'),switch('solo','Solo')
+local octave={key='octave',label='Octave',format=function(value) return string.format('%+d',value) end,change=function() end}
+local transpose=number('transpose','Transpose',-48,48)
+local velocity=number('velocity','Velocity',1,127)
+local length=number('duration','Note length',5,4000,5,' ms')
+local output=option('output','Output',Settings.routeNames)
+local nbVoice={label='n.b. voice',
+  read=function(seq,self) return params:string(Settings.id(self.voice,'nb')) end,
+  change=function(self,seq,d) params:delta(Settings.id(self.voice,'nb'),d) end}
+
+-- What the next step will use, with its source when that is not the base.
+function P:value(field,seq)
+  if field.read then return field.read(seq,self) end
+  local mod=self.animator.modulation
+  if mod and mod:mapped(seq,field.key) then
+    local live=mod:preview(seq,self.voice)[field.key]
+    return (mod:frozen(self.voice,field.key) and 'HOLD ' or 'LFO ')..field.format(live,seq)
+  end
+  return field.format(seq[field.key],seq)
+end
 local harmony=option('harmonic','Harmony',C.HARMONIC_ACTIONS)
 local triad=option('triadType','Triad',C.TRIAD_TYPES)
 local seventh=option('seventhType','Seventh',C.SEVENTH_TYPES)
@@ -145,8 +161,13 @@ local freeze={label='LFO hold',read=function(seq,self)
   change=function() end,
   press=function(self,seq) self.animator.modulation:freeze(seq,self.voice) end}
 function P:fields()
-  if self.page==P.LINES then return lineFields end
   local seq=self:sequence()
+  if self.page==P.LINES then
+    local list={rate,direction,chance,ratchet,mute,solo,transpose,velocity,length,output}
+    if seq and self.animator.modulation:mapped(seq,'octave') then table.insert(list,7,octave) end
+    if seq and (seq.output==3 or seq.output==9) then list[#list+1]=nbVoice end
+    return list
+  end
   if seq and seq.harmonic==5 then return {harmony,triad,rhythm,lfo,freeze} end
   if seq and seq.harmonic==6 then return {harmony,seventh,rhythm,lfo,freeze} end
   return {harmony,rhythm,lfo,freeze}
@@ -199,7 +220,7 @@ end
 local harmonies,rhythms={1,2,2,3,4,4,5},{1,1,1,2,3,4,5}
 function P:generate(whole)
   local a=self.animator
-  if a.closing or not self.active then return end
+  if a.closing then return end
   local voice=self.voice
   local mode=params:get('anima_rates')
   local function track(i)
@@ -207,7 +228,7 @@ function P:generate(whole)
     local rate=seq and seq.rate or params:get(Settings.id(i,'rate'))
     -- A single new line keeps its own speed; a new figure can roll them all.
     local rates=(not whole or mode==1) and {rate} or mode==2 and {C.RATE_DEFAULT} or MIXED_RATES
-    return {hits=i<=P.VOICES and params:get('anima_hits'..i) or 5,rates=rates,
+    return {hits=params:get('anima_hits'..i),rates=rates,
       direction=params:get(Settings.id(i,'direction'))}
   end
   local options={goal=params:get('anima_meetings'),shortest=params:get('anima_shortest'),
@@ -250,7 +271,7 @@ function P:generate(whole)
       if request~=self.request then return end
       self.searching=false
       if not ok then print('anima generate: '..tostring(result));return end
-      if self.active and not a.closing then self:atBeat('generate',function() enter(result) end,due) end
+      if not a.closing then self:atBeat('generate',function() enter(result) end,due) end
     end)
   else
     enter(Figure.generate(tracks,options,fixed,lit))
@@ -310,7 +331,6 @@ function P:align(voice)
 end
 
 function P:onMeeting(position,seqs)
-  if not self.active then return end
   local now=self.time()
   self.meetings[position]=now
   for _,seq in ipairs(seqs) do self.lineMeetings[seq.editId]=now end
@@ -333,7 +353,6 @@ function P:forecast()
 end
 
 function P:travel(redo)
-  if not self.active then return end
   self:cancel()
   local ok=self.animator.history:travel(redo)
   if ok then self:setVoice(self.animator.grid.selected) end
@@ -346,11 +365,18 @@ function P:enc(n,d)
   local a=self.animator
   for _,held in pairs(self.down) do held.used=true end
   if self.k1 and n==1 then
-    self.page=clamp(self.page+d,1,#P.pages)
+    self:setPage(self.page+d)
     self:setVoice(self.voice)
     a.redraw();return
   end
-  if n==1 and self.page==P.CANVAS then
+  if a.grid.previewKey then
+    -- Column 15 held: the encoders work on the line being shown.
+    if n==1 then self:setVoice(self.voice+d)
+    else self:reshape('move-'..n,function(line)
+      local axis,size=n==2 and 'y' or 'x',n==2 and H or W
+      line[axis]=(line[axis]+d-1)%size+1
+    end) end
+  elseif n==1 and self.page==P.CANVAS then
     local position=clamp((self.all and 0 or self.voice)+d,0,self:lastVoice())
     self.all=position==0
     if position>0 then self:setVoice(position) end
@@ -377,9 +403,9 @@ function P:materialEnc(n,d)
     if n==2 then self:changeLength(d) else self:move('y',-d) end
   elseif self.down[2] then
     if n==2 then self:set('rate',clamp(seq.rate+d,1,#C.RATE_LABELS))
-    elseif self.voice<=P.VOICES then params:delta('anima_hits'..self.voice,d) end
+    else params:delta('anima_hits'..self.voice,d) end
   elseif self.down[3] then
-    if n==2 then self:changeChance(d) else self:turn(d>0 and 1 or -1) end
+    if n==2 then self:changeSwitched('probability',d,0,100) else self:turn(d>0 and 1 or -1) end
   elseif n==2 then self.step=clamp(self.step+d,1,seq.length)
   else self:move('x',d) end
 end

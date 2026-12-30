@@ -189,13 +189,25 @@ function GRID:createKeyHandler()
     if self.navHeld then
       if z == 1 then
         self.consumed[key] = true
-        if y == NAV_ROW and x >= 13 and x <= 15 then self.view = x - 12 end
+        if y == NAV_ROW and x >= 13 and x <= 15 then
+          self.view = x - 12
+          if self.onView then self.onView(self.view) end
+        end
         self.animator.redraw()
       end
       return
     end
     self.viewKeyHandlers[self.view](self, x, y, z)
   end
+end
+
+-- The norns pages lead here with K1+E1. Pads still held do nothing on release.
+function GRID:showView(view)
+  if view == self.view then return end
+  self:cancelGestureHolds()
+  if self.previewKey then self.consumed[self.previewKey] = true end
+  self.previewKey, self.held = nil, nil
+  self.view = view
 end
 
 function GRID:mainKeyHandler(x, y, z)
@@ -266,6 +278,7 @@ end
 
 function GRID:mainKeyDown(x, y)
   if y <= CANVAS_HEIGHT then
+    if self.onCell then self.onCell(x, y) end
     if self.animator.history then
       if not self.held then self.editGesture=self.editGesture+1 end
       self.animator.history:perform('grid-'..self.editGesture,function() self:handleSequence(x,y) end,math.huge)
