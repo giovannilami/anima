@@ -81,6 +81,7 @@ function parameters.init(animator)
   params:add_trigger('panic', 'all notes off')
   params:set_action('panic', function() if animator.outputs then animator.outputs:panic() end end)
 
+  include('anima/lib/panel').addParams(animator)
   addSeqParams(animator, animator.nb, true)
   Settings.addLfoSection(animator,function() lfo.init(animator) end)
 

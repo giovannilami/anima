@@ -42,6 +42,7 @@ midi = {vports={},connect=function(port) return {
 crow = {ii={pullup=function() end,jf={mode=function() end,play_note=function() end}},output={{},{},{},{}}}
 local gridFrames,gridLeds,gridFrame=0,{},{}
 local gridDevice = {
+ device={},
  all=function() gridLeds={} end,
  led=function(_,x,y,v)
    assert(x%1==0 and x>=1 and x<=16 and y%1==0 and y>=1 and y<=8,'Grid coordinate outside 16x8')

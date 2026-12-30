@@ -10,7 +10,7 @@ Anima is an adaptation and extension of [Animator by Crim](https://github.com/cr
 
 ## Install
 
-You need **norns**, a **16×8 Grid** and **Molly the Poly**. MIDI, Crow and n.b. are optional (but suggested) output destinations.
+You need **norns** and **Molly the Poly**. A **16×8 Grid** is recommended; [without one](#without-a-grid) Anima opens its own norns pages. MIDI, Crow and n.b. are optional (but suggested) output destinations.
 
 1. If Molly the Poly is not already installed, enter this in the [Maiden](https://monome.org/docs/norns/maiden/) REPL:
 
@@ -27,6 +27,20 @@ You need **norns**, a **16×8 Grid** and **Molly the Poly**. MIDI, Crow and n.b.
 3. Connect Grid and select **anima** in the norns **SELECT** menu. Draw a line using the two-endpoint gesture described below. Set the scale and sound in **PARAMETERS → EDIT**; configure each track's output under **TRACK**.
 
 Anima requires both the `MollyThePoly` engine and its Lua library. For a manual installation, copy `anima.lua` and the complete `lib/` and `assets/` folders into `dust/code/anima/`. The documentation and local tests are not required on norns. Installed n.b. libraries and voice mods determine which n.b. voices are available; Anima does not bundle them.
+
+## Without a Grid
+
+Anima looks for a Grid when it starts. If there is none, it opens stopped, with a generated figure of four lines. **K1 + E1** changes page, **K1 + K2** plays and stops, **E1** chooses the voice.
+
+| Page | E2 / E3 | K2 / K3, short tap | While holding a key |
+| --- | --- | --- | --- |
+| **Canvas** | Move vertically / horizontally: all lines, or the voice chosen with E1 | Reset / generate the figure, or only the chosen voice | K1: requested meetings per bar / number of lines |
+| **Material** | Step / move the line by one scale degree | Step on or off / generate this line | K1: length / row. K2: rate / hits for the next generation. K3: chance / angle |
+| **Lines** | Parameter / value | Reset / switch | |
+| **Intersections** | Parameter / value | Reset / switch | |
+| **Memory** | Item / snapshot | Reset / recall or apply | K1 + K3 stores the snapshot |
+
+**K1 + K3** undoes on every page except Memory, which has its own Undo and Redo. In Material, small crosses mark the steps shared with another line, and the map shows the line among the others. New material enters on the beat. **PARAMETERS > EDIT > GENERATE** holds the generator settings, MIDI-mappable triggers and **controls**, which chooses Grid or norns by hand; `auto` checks only at start.
 
 ## Three performance pages
 

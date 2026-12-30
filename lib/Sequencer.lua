@@ -32,6 +32,8 @@ function Sequencer.new(options, position)
     rateCount = options.rateCount or options.divCount or 1,
     directionStep = options.directionStep or 1,
     reset = options.reset or false,
+    -- Which of its own steps this line lights; see animator.syncMasks.
+    mask = options.mask,
   }
 
   for _,field in ipairs(Settings.fields) do

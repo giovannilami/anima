@@ -47,6 +47,51 @@ Per utilizzare gli LFO per traccia, chance/ratchet e le nuove risposte alle inte
 
 Il synth resta **MollyThePoly**. Il suo timbro e gli effetti globali vengono letti dal `.pset`, condivisi dall’intero doodle. Un solo `.doodle` non contiene il timbro. Tempo e sorgente clock possono essere recuperati soltanto se erano effettivamente presenti nel salvataggio.
 
+## Suonare senza Grid
+
+All'avvio Anima controlla se c'è una Grid. Se c'è, si apre come sempre. Se non c'è, si apre ferma sulle pagine del norns, con una figura già generata di quattro linee. Il controllo avviene solo all'avvio: per cambiare a mano usa **EDIT > GENERATE > controls** (`auto`, `grid`, `norns`).
+
+I gesti sono quelli di Debito:
+
+- **K1 + E1** cambia pagina: Canvas, Material, Lines, Intersections, Memory. Si ferma ai due estremi.
+- **K1 + K2** avvia e ferma. Si parte sul beat.
+- **E1** sceglie la voce.
+- **K1 + K3** annulla l'ultima modifica, tranne in Memory.
+- K2 e K3 agiscono al rilascio dopo un tocco breve. Tenuti, cambiano il compito di E2 ed E3.
+
+### Canvas
+
+E1 sceglie `all` oppure una voce. E2 ed E3 spostano tutte le linee o soltanto quella: spostarne una cambia gli incontri, spostarle tutte cambia solo le note. K2 riallinea, K3 genera la figura intera oppure la sola voce scelta. K1+E2 imposta quanti incontri per battuta cercare (0–5), K1+E3 il numero di linee (1–4). Un quadrato attorno alla cella segnala un incontro mentre avviene. In basso a destra c'è la media di incontri per battuta prevista per la figura attuale, senza contare chance, mute e LFO.
+
+### Material
+
+I blocchi sono gli step della linea: l'altezza segue la nota. La piccola croce sotto uno step indica una cella condivisa con un'altra linea. La mappa in basso mostra il segmento in mezzo agli altri.
+
+| Controllo | Funzione |
+| --- | --- |
+| E2 | Step |
+| E3 | Sposta la linea in orizzontale: un grado di scala |
+| K2, tocco | Accende o spegne lo step |
+| K3, tocco | Genera una nuova linea per questa voce, contro le altre |
+| K1 + E2 | Lunghezza |
+| K1 + E3 | Sposta la linea di una riga: tre gradi |
+| K2 + E2 | Rate |
+| K2 + E3 | Hits: step accesi nella prossima generazione |
+| K3 + E2 | Chance |
+| K3 + E3 | Angolo: la linea ruota attorno al suo primo step |
+
+La nota di uno step dipende dalla sua posizione, quindi si sposta la linea intera e non il singolo step. Una cella condivisa si accende e si spegne per tutte le linee che la attraversano, come sulla Grid. Le linee orizzontali arrivano a 16 step, verticali e diagonali a 7. Accorciando e riallungando una linea si ritrovano i suoi step.
+
+### Lines, Intersections e Memory
+
+In Lines e Intersections E2 sceglie il parametro ed E3 il valore; sono gli stessi di EDIT. K2 riporta la voce al primo step, K3 commuta mute, solo, LFO e LFO hold. In Memory K3 richiama lo snapshot e K1+K3 lo salva; seguono Undo, Redo e Clear, che toglie le linee ma conserva suoni, snapshot e possibilità di annullare.
+
+### Generazione
+
+Il generatore sceglie linee che si incrociano davvero e calcola i loro incontri nel tempo, poi tiene la figura più vicina al numero richiesto. È un obiettivo, non una garanzia: con poche linee o rate lenti i valori alti possono non essere raggiungibili. Durante il play il nuovo materiale entra sul beat. In EDIT > GENERATE trovi anche lunghezza minima e massima, rate (`keep`, `all x1`, `mixed`) e azioni alle intersezioni (`keep`, `harmony`, `harmony + rhythm`).
+
+Un doodle con più di quattro linee si carica e si suona per intero. Generare una nuova figura lo sostituisce con al massimo quattro linee; K1+K3 lo recupera.
+
 ## Pagine Grid
 
 Tieni premuto l'angolo **16,8** e scegli:
