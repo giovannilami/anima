@@ -203,7 +203,7 @@ Imported Animator projects can select **COMPOSITION → playback = Animator orig
 
 ## Verification
 
-The source includes a local test suite (`tests/run.sh`). The 0.5.6 development record reports 134 passing local scenarios, including parameter, persistence, migration, playback, modulation, Grid, routing and cleanup simulations. Devices and n.b. voices in these tests are simulated; they do not replace testing on a norns and the user's connected hardware. See [detailed Italian verification notes](docs/VERIFICA_IT.md) and the [Italian guide](docs/GUIDA_IT.md).
+The source includes a local test suite (`tests/run.sh`). The 0.5.6 development record reports 134 passing local scenarios, including parameter, persistence, migration, playback, modulation, Grid, routing and cleanup simulations. Devices and n.b. voices in these tests are simulated; they do not replace testing on a norns and the user's connected hardware. See [detailed verification notes](docs/VERIFICATION.md) and the [detailed guide](docs/GUIDE.md).
 
 See the [changelog](docs/CHANGELOG.md) for the 0.5.x development history.
 
