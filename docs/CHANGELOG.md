@@ -7,11 +7,12 @@
 - Play without a Grid. If none is connected at start, Anima opens stopped with a generated figure of up to four lines.
 - Generate lines for a requested number of meetings per bar, forecast from their real timing, and place them on the beat.
 - Fix: moving one line across others no longer leaves their silent steps switched on.
+- Provide all documentation in English: walkthrough, detailed guide and verification notes.
 - Add a 2.8-second opening clip, drawn from the real meetings of four Anima lines. Any key, encoder or Grid press skips it and keeps its normal action.
 
 ## Publication preparation
 
-- Replace the composite screen guide with five separate 2:1 illustrations and expand each page's explanation in English and Italian.
+- Replace the composite screen guide with five separate 2:1 illustrations and expand each page's explanation.
 - Keep save, load and original Animator import in SAVE/LOAD; remove the private development importer.
 - Add an explicit statement of AI-assisted development and preserve original-author credits.
 

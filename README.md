@@ -30,7 +30,7 @@ Anima requires both the `MollyThePoly` engine and its Lua library. For a manual 
 
 ## The norns pages
 
-The screen, keys and encoders work the same way with and without a Grid. An Italian walkthrough is in [LEGGIMI_IT.md](LEGGIMI_IT.md).
+The screen, keys and encoders work the same way with and without a Grid. For a step-by-step introduction, read the [walkthrough](WALKTHROUGH.md).
 
 At start, Anima looks for a Grid. With one, it opens empty and running, ready to be drawn on. Without one, it opens stopped, with a generated figure of four lines. A Grid connected later works at once.
 
@@ -203,7 +203,7 @@ Imported Animator projects can select **COMPOSITION → playback = Animator orig
 
 ## Verification
 
-The source includes a local test suite (`tests/run.sh`). The 0.5.6 development record reports 134 passing local scenarios, including parameter, persistence, migration, playback, modulation, Grid, routing and cleanup simulations. Devices and n.b. voices in these tests are simulated; they do not replace testing on a norns and the user's connected hardware. See [detailed Italian verification notes](docs/VERIFICA_IT.md) and the [Italian guide](docs/GUIDA_IT.md).
+The source includes a local test suite (`tests/run.sh`). The 0.5.6 development record reports 134 passing local scenarios, including parameter, persistence, migration, playback, modulation, Grid, routing and cleanup simulations. Devices and n.b. voices in these tests are simulated; they do not replace testing on a norns and the user's connected hardware. See [detailed verification notes](docs/VERIFICATION.md) and the [detailed guide](docs/GUIDE.md).
 
 See the [changelog](docs/CHANGELOG.md) for the 0.5.x development history.
 
