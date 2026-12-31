@@ -147,6 +147,36 @@ tests['all triad and seventh types use the configured chord intervals'] = functi
   end
 end
 
+tests['reset all restarts every line at its own next step, whatever its rate'] = function()
+  local a = setup()
+  local function row(y, first)
+    local steps = {}
+    for x=first,first+5 do steps[#steps+1] = {x=x,y=y} end
+    return a.addNewSequence(steps) or a.sequencers[#a.sequencers]
+  end
+  -- Two x1 lines meet at (4,1); the others only listen for the reset.
+  row(1,1)
+  a.addNewSequence({{x=4,y=1},{x=4,y=2},{x=4,y=3},{x=4,y=4}})
+  row(5,1); row(6,1); row(7,1)
+  for i,rate in ipairs({2,2,1,3,4}) do params:set('seq'..i..'rate',rate) end
+  params:set('seq1rhythm',7)
+  local first = a.sequencers[1]
+  for _,seq in ipairs(a.sequencers) do seq.index=3;seq.rateCount=constants.RATE_TICK_DIVS[seq.rate];seq.reset=false end
+  a.sequencers[2].index=4;a.on[4]=2
+  a.count()
+  eq(first.index,4,'line 1 reaches the meeting')
+  eq(a.sequencers[2].index,1,'line 2 reaches the meeting')
+  local before,landed = {},{}
+  for i,seq in ipairs(a.sequencers) do before[i]=seq.index end
+  for _=1,6 do
+    a.count()
+    for i,seq in ipairs(a.sequencers) do
+      if not landed[i] and seq.rateCount==1 then landed[i]=seq.index end
+    end
+  end
+  for i=1,5 do eq(landed[i],1,'line '..i..' restarts') end
+end
+
 tests['chord triggers only at intersections and follows track transposition'] = function()
   local a = setup()
   a.addNewSequence({{x=1,y=1}})
