@@ -28,6 +28,7 @@ function P.new(animator,options)
     k1=false,down={},tick=0,pending={},meetings={},lineMeetings={}},P)
 end
 
+P.MARK_TIME=0.45 -- seconds a meeting stays visible on Canvas
 function P.addParams(animator)
   params:add_group('GENERATE','GENERATE',16)
   params:add_trigger('anima_generate','generate figure')

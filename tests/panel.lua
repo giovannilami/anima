@@ -156,6 +156,35 @@ end
 assert(math.abs(sum/40-2)<0.6,'near the requested meetings, got '..sum/40)
 pass('one line regenerates against the others, average '..sum/40 ..' for 2 requested')
 
+-- Both marks reach well beyond a playhead, stay off title and footer, then fade.
+do
+  local drawn={}
+  local rect,level=screen.rect,screen.level
+  local lit=0
+  screen.level=function(v) lit=v end
+  screen.rect=function(x,y,w,h) if lit>0 then drawn[#drawn+1]={x,y,w,h} end end
+  if not p.isPlaying() then hold(1,function() tap(2) end) end
+  p:setPage(1)
+  local step=a.sequencers[1].steps[1]
+  local position=(step.y-1)*16+step.x
+  local function widest(style,age)
+    params:set('anima_mark',style);p.meetings={[position]=now-age};drawn={};redraw()
+    local size=0
+    for _,r in ipairs(drawn) do
+      assert(r[1]>=0 and r[1]+r[3]<=128 and r[2]>=10 and r[2]+r[4]<=54,'mark leaves the drawing area')
+      size=math.max(size,r[3],r[4])
+    end
+    return size
+  end
+  assert(widest(1,0.1)==128,'crosshair crosses the screen')
+  assert(widest(2,0)<widest(2,0.4) and widest(2,0.4)>12,'ripple spreads')
+  assert(widest(1,0.5)==4 and widest(2,0.5)==4,'marks fade')
+  hold(1,function() tap(2) end);assert(not p.isPlaying() and widest(1,0.1)==4,'no mark lingers when stopped')
+  hold(1,function() tap(2) end)
+  p.meetings={};params:set('anima_mark',1);screen.rect,screen.level=rect,level
+  pass('meetings are marked beyond the size of a playhead')
+end
+
 -- Asking for more meetings gives more.
 local averages={}
 for _,goal in ipairs{0,1,2,3,5} do

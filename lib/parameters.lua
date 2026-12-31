@@ -57,7 +57,8 @@ function parameters.init(animator)
     fileselect.enter(folder,animator.load)
   end)
 
-  params:add_group('COMPOSITION', 8)
+  params:add_group('COMPOSITION', 9)
+  params:add_option('anima_mark','meetings on screen',{'crosshair','ripple'},1)
   params:add_option('animator_playback','playback',{'anima','Animator original'},1)
   params:set_action('animator_playback',function(v)
     animator.originalPlayback=animator.originalPlayback or {
