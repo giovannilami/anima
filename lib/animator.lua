@@ -11,6 +11,7 @@ local Settings = include('anima/lib/track_settings')
 local Persistence = include('anima/lib/persistence')
 local Original=include('anima/lib/original')
 local MAX_SEQ_NUM = 8
+local Figure = include('anima/lib/figure')
 local LEGACY_DIV_TO_RATE = {2, 3, 4, 5, 8, 6, 9, 7}
 
 function initStepState()
@@ -177,6 +178,7 @@ function animator.count()
   for pos,seqs in pairs(play) do
     local seqNum = #seqs
     local collision = seqNum > 1
+    if collision and animator.onMeeting then animator.onMeeting(pos, seqs) end
 
     for i=1,seqNum do
       local seq = seqs[i]
@@ -301,17 +303,122 @@ function animator.moveSequencers(axis, delta, wrap)
   animator.setOnToNew(newOn)
 end
 
+-- `on` belongs to cells, which several lines can share. Before one line moves
+-- or changes shape, record which steps each line lights, so that passing over
+-- another line cannot leave that line's silent steps switched on.
+function animator.syncMasks()
+  local derived = {}
+  for _,seq in ipairs(animator.sequencers) do
+    seq.mask = seq.mask or {}
+    for i,step in ipairs(seq.steps) do
+      local pos = findPosition(step.x, step.y)
+      if seq.mask[i] == nil then seq.mask[i] = animator.on[pos] > 0 end
+      derived[pos] = derived[pos] or seq.mask[i]
+    end
+  end
+  -- A cell toggled since then changes for every line that crosses it.
+  for _,seq in ipairs(animator.sequencers) do
+    for i,step in ipairs(seq.steps) do
+      local pos = findPosition(step.x, step.y)
+      local lit = animator.on[pos] > 0
+      if derived[pos] ~= lit then seq.mask[i] = lit end
+    end
+  end
+end
+
+function animator.rebuildCells()
+  animator.on, animator.enabled = initStepState(), initStepState()
+  local lit = {}
+  for _,seq in ipairs(animator.sequencers) do
+    for i,step in ipairs(seq.steps) do
+      local pos = findPosition(step.x, step.y)
+      animator.enabled[pos] = animator.enabled[pos] + 1
+      if seq.mask[i] then lit[pos] = true end
+    end
+  end
+  for pos in pairs(lit) do animator.on[pos] = animator.enabled[pos] end
+end
+
 function animator.moveSequence(index, axis, delta, wrap)
   local seq = animator.sequencers[index]
   if not seq then return end
-  local movedOn = moveSteps(seq.steps, axis, delta, wrap)
+  animator.syncMasks()
+  for _,step in ipairs(seq.steps) do step[axis] = (step[axis] + delta - 1) % wrap + 1 end
   seq:regenStepMap()
-  local newOn = {}
-  for pos,value in pairs(animator.on) do
-    if value > 0 and animator.enabled[pos] > 0 then newOn[pos] = 1 end
+  animator.rebuildCells()
+end
+
+-- Give a line new steps while it keeps playing. The general LFOs move lines
+-- from a stored origin, so that origin follows the edit.
+function animator.reshape(index, steps, mask)
+  local seq = animator.sequencers[index]
+  if not seq then return end
+  animator.syncMasks()
+  local origin = animator.original[index]
+  if origin then
+    local dx,dy = seq.steps[1].x-origin[1].x, seq.steps[1].y-origin[1].y
+    local moved = {}
+    for i,step in ipairs(steps) do
+      moved[i] = {x=(step.x-dx-1)%constants.CANVAS_LENGTH+1, y=(step.y-dy-1)%constants.CANVAS_HEIGHT+1}
+    end
+    animator.original[index] = moved
   end
-  for pos,_ in pairs(movedOn) do newOn[pos] = 1 end
-  animator.setOnToNew(newOn)
+  seq.steps, seq.length = steps, #steps
+  if mask then seq.mask = mask end
+  -- A line that grows sounds on its new steps; one that shrinks remembers.
+  for i=1,#steps do if seq.mask[i] == nil then seq.mask[i] = true end end
+  seq.index = math.min(seq.index, seq.length)
+  seq:regenStepMap()
+  animator.rebuildCells()
+end
+
+-- The next tick plays the first step: all lines leave the beat together.
+function animator.align(index)
+  for i=index or 1,index or #animator.sequencers do
+    local seq = animator.sequencers[i]
+    if seq then
+      seq.index, seq.directionStep, seq.reset = 1, 1, true
+      seq.rateCount = constants.RATE_TICK_DIVS[seq.rate]
+      performance[i] = nil
+    end
+  end
+end
+
+-- Place generated lines from track `first`. With `replace`, they become the
+-- whole figure. Outputs and other track settings stay as they are.
+function animator.place(lines, first, replace)
+  animator.syncMasks()
+  if animator.outputs then
+    for i=1,MAX_SEQ_NUM do
+      if replace or (i>=first and i<first+#lines) then animator.outputs:stop_track(i) end
+    end
+  end
+  if replace then animator.sequencers = {} end
+  for n,line in ipairs(lines) do
+    local i = first+n-1
+    params:set('seq' .. i .. 'rate', line.rate)
+    animator.sequencers[i] = Sequencer.new({steps=deepcopy(line.steps), mask=copyTable(line.mask)}, i)
+    if animator.modulation then animator.modulation:reset(i) end
+    animator.align(i)
+  end
+  animator.original = {}
+  animator.showIntroText = false
+  animator.rebuildCells()
+end
+
+-- Playback states in the form read by Figure.forecast.
+function animator.forecastLines(skip)
+  animator.syncMasks()
+  local lines,lit = {},{}
+  for i,seq in ipairs(animator.sequencers) do
+    if i ~= skip then
+      local cells = Figure.cellsOf(seq.steps)
+      for n,pos in ipairs(cells) do if seq.mask[n] then lit[pos] = true end end
+      lines[#lines+1] = {cells=cells, div=constants.RATE_TICK_DIVS[seq.rate], direction=seq.direction,
+        index=seq.index, count=seq.rateCount, directionStep=seq.directionStep, reset=seq.reset}
+    end
+  end
+  return lines,lit
 end
 
 function animator.moveSequencersPos(axis, val, wrap)
@@ -666,7 +773,7 @@ function animator.initHistory()
     state.storedSnapshot=animator.snapshots[state.snapshot]
     for i=1,8 do state.settings[i]=Settings.capture(i,animator.sequencers[i]) end
     for i,seq in ipairs(animator.sequencers) do
-      state.lines[i]={id=seq.editId,steps=deepcopy(seq.steps)}
+      state.lines[i]={id=seq.editId,steps=deepcopy(seq.steps),mask=seq.mask and copyTable(seq.mask)}
     end
     return state
   end
@@ -678,7 +785,7 @@ function animator.initHistory()
     for i,line in ipairs(state.lines) do
       local settings=current[line.id] or state.settings[i]
       Settings.apply(i,settings)
-      animator.sequencers[i]=Sequencer.new({steps=deepcopy(line.steps),editId=line.id},i)
+      animator.sequencers[i]=Sequencer.new({steps=deepcopy(line.steps),editId=line.id,mask=line.mask and copyTable(line.mask)},i)
     end
     for i=#state.lines+1,8 do Settings.apply(i,state.settings[i]) end
     animator.on=deepcopy(state.on);animator.enabled=deepcopy(state.enabled)

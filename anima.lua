@@ -1,40 +1,33 @@
 -- Anima 0.5.6 @giovannilami
--- https://llllllll.co/t/anima/75862
---
--- -- | /
---
--- 2D Polyphonic Sequencer
--- .....................................................
---
+-- Every place keeps a note.
+-- A line is a way of crossing.
+-- Each voice walks alone,
+-- at its own pace.
+-- When two share a place
+-- in the same instant,
+-- each alters the other.
 -- based on Animator by @crim
---
--- Hold 2 pads to draw a
--- horizontal, vertical or
--- diagonal sequence
---
--- Hold bottom-right, then bottom row
--- 13: Canvas, 14: Lines, 15: Intersections.
--- Intersections: hold column 15 to preview a track on screen.
---
--- E2 / E3 : move sequencers
--- K2 / K3 : reset / clear
 
 local Lifecycle = include('anima/lib/lifecycle')
 Lifecycle.stop_stale_lfos(metro)
 local constants = include('anima/lib/constants')
 local parameters = include('anima/lib/parameters')
 local animator = include('anima/lib/animator')
-local ui = include('anima/lib/ui')
 local GRID = include('anima/lib/Grid')
 local Outputs = include('anima/lib/outputs')
 local Modulation=include('anima/lib/modulation')
 local Intro = include('anima/lib/intro')
+local Panel = include('anima/lib/panel')
+local panelUi = include('anima/lib/panel_ui')
 local nbAvailable, nb = pcall(require, 'nbout/lib/nb/lib/nb')
 if not nbAvailable then nbAvailable, nb = pcall(require, 'nb/lib/nb') end
 local g = grid.connect()
 local playing = true
+local startOnBeat = false
 local pulseTask, patternTask
 local gridKeyHandler
+local panel
+local tick = 0
 local intro, introStarted, introTask
 engine.name = 'MollyThePoly'
 
@@ -42,7 +35,14 @@ function pulse()
   while true do
     -- x1 keeps Animator's legacy quarter-beat pulse; x2 advances on each tick.
     clock.sync(1/8)
-    if playing then animator.count() end
+    -- Beats are counted on the norns clock, so generated lines share it with
+    -- anything else that follows the same clock.
+    tick = clock.get_beats and math.floor(clock.get_beats()*8+0.5) or tick+1
+    if startOnBeat and tick%Panel.TICKS_PER_BEAT == 0 then startOnBeat = false end
+    if playing and not startOnBeat then
+      if panel then panel:onTick(tick) end
+      animator.count()
+    end
   end
 end
 
@@ -88,6 +88,30 @@ function init()
   animator.grid = GRID.new(animator)
   animator.grid:startFeedback(redraw)
   animator.initHistory()
+  panel = Panel.new(animator,{
+    time=util.time,
+    isPlaying=function() return playing end,
+    setPlaying=function(value)
+      playing, startOnBeat = value, value
+      if not playing then animator.outputs:panic() else animator.align() end
+    end,
+    background=function(fn)
+      clock.run(function() fn(function() clock.sleep(0.002) end) end)
+    end,
+    hasGrid=function() return g.device ~= nil end,
+    later=function(seconds,fn) clock.run(function() clock.sleep(seconds); fn() end) end
+  })
+  animator.panel = panel
+  animator.onMeeting = function(position,seqs) panel:onMeeting(position,seqs) end
+  animator.grid.onView = function(view) panel:onView(view) end
+  animator.grid.onCell = function(x,y) panel:onCell(x,y) end
+  -- With a Grid the script opens empty and running, ready to be drawn on.
+  -- Without one it opens stopped, on a generated figure.
+  if not panel.hasGrid() then
+    playing = false
+    panel:generate(true)
+    animator.history:clear()
+  end
   local handleGridKey = animator.grid:createKeyHandler()
   gridKeyHandler = function(x,y,z)
     if z == 1 then endIntro() end
@@ -97,7 +121,11 @@ function init()
   pulseTask = clock.run(pulse)
   patternTask = clock.run(function() animator.grid.patternManager:pulse() end)
   clock.transport.stop = function() playing = false; animator.outputs:panic() end
-  clock.transport.start = function() animator.reset(1); playing = true end
+  clock.transport.start = function()
+    startOnBeat = false
+    if not panel.hasGrid() then animator.align() else animator.reset(1) end
+    playing = true
+  end
   startIntro()
   animator.redraw()
 end
@@ -106,59 +134,27 @@ function animator.redraw()
   if animator.closing or animator.updating or not animator.grid then return end
   if animator.grid.view == 1 then
     animator.resetStepLevels()
-    animator.grid:redraw()
-    redraw()
   else
     animator.setStepLevels(animator.sequencers[animator.grid.selected])
-    animator.grid:redraw()
-    redraw()
   end
+  animator.grid:redraw()
+  redraw()
 end
 
 function redraw()
   if animator.closing or animator.updating then return end
   if intro and intro:draw(util.time() - introStarted) then return end
-  ui.redraw(animator.stepLevels, animator.grid, animator.showIntroText)
+  if panel then panelUi.redraw(panel) end
 end
 
 function key(n, z)
-  if z == 1 then
-    endIntro()
-    if n == 2 then
-      animator.reset(animator.grid.view)
-      animator.redraw()
-    elseif n == 3 then
-      animator.history:perform('clear',function() animator.clear(animator.grid.view) end)
-      animator.redraw()
-    end
-  end
+  if z == 1 then endIntro() end
+  panel:key(n, z)
 end
 
 function enc(n, delta)
   endIntro()
-  local selectedOnly = animator.grid.view ~= constants.PAGE_CANVAS
-  if n == 1 and selectedOnly then
-    animator.grid.selected = util.clamp(animator.grid.selected + delta, 1, 8)
-    animator.redraw()
-  elseif n == 2 then
-    if selectedOnly then
-      animator.history:perform('move-y-'..animator.grid.selected,function()
-        animator.moveSequence(animator.grid.selected, 'y', delta, constants.CANVAS_HEIGHT) end,0.35)
-    else
-      animator.history:perform('move-y-all',function()
-        animator.moveSequencers('y', delta, constants.CANVAS_HEIGHT) end,0.35)
-    end
-    animator.redraw()
-  elseif n == 3 then
-    if selectedOnly then
-      animator.history:perform('move-x-'..animator.grid.selected,function()
-        animator.moveSequence(animator.grid.selected, 'x', delta, constants.CANVAS_LENGTH) end,0.35)
-    else
-      animator.history:perform('move-x-all',function()
-        animator.moveSequencers('x', delta, constants.CANVAS_LENGTH) end,0.35)
-    end
-    animator.redraw()
-  end
+  panel:enc(n, delta)
 end
 
 function cleanup()

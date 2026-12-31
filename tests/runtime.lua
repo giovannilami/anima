@@ -42,6 +42,7 @@ midi = {vports={},connect=function(port) return {
 crow = {ii={pullup=function() end,jf={mode=function() end,play_note=function() end}},output={{},{},{},{}}}
 local gridFrames,gridLeds,gridFrame=0,{},{}
 local gridDevice = {
+ device={},
  all=function() gridLeds={} end,
  led=function(_,x,y,v)
    assert(x%1==0 and x>=1 and x<=16 and y%1==0 and y>=1 and y<=8,'Grid coordinate outside 16x8')
@@ -154,7 +155,7 @@ assert(screenTexts[1]=='TRACK 2' and #screenRects==3,'clock redraw retains held 
 enc(2,1)
 for _,rect in ipairs(screenRects) do assert(rect[2]==21,'encoder moves only the selected track in preview') end
 gridDevice.key(15,2,0)
-assert(screenTexts[1]=='INTERSECTIONS  2' and #screenRects==0,'release restores intersection parameters')
+assert(screenTexts[1]=='intersections','release restores intersection parameters')
 -- Direct page selector and the row-8 controls coexist.
 gridDevice.key(16,8,1);gridDevice.key(14,8,1);gridDevice.key(14,8,0);gridDevice.key(16,8,0)
 gridDevice.key(6,1,1);gridDevice.key(6,1,0)

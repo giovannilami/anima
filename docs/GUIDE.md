@@ -38,6 +38,55 @@ To use per-track LFOs, chance/ratchet and the new intersection responses, choose
 
 The synth remains **MollyThePoly**. Its timbre and global effects are read from the `.pset` and shared by the whole doodle. A `.doodle` alone does not contain the timbre. Tempo and clock source can be recovered only if they were actually present in the save.
 
+## The norns pages
+
+Screen, keys and encoders work the same way with and without a Grid. To get started, read the [walkthrough](../WALKTHROUGH.md).
+
+At start, Anima checks for a Grid. If there is one, it opens empty and running, ready to be drawn on. If there is none, it opens stopped, with a generated figure of four lines. A Grid connected later works at once.
+
+The gestures are those of debito:
+
+- **K1 + E1** changes page: Canvas, Material, Lines, Intersections, Memory. It stops at both ends.
+- **K1 + K2** plays and stops. Playback starts on the beat.
+- **E1** chooses the voice.
+- **K1 + K3** undoes the last edit, except in Memory.
+- K2 and K3 act on release after a short tap. Held, they change what E2 and E3 do.
+
+Grid and screen share page and voice: changing them on one side changes them on the other. Material and Memory have no Grid page, so the pads stay on Canvas.
+
+### Canvas
+
+E1 chooses `all` or one voice. E2 and E3 move all the lines or only that one: moving one changes the meetings, moving them all changes only the notes. K2 realigns; K3 generates the whole figure or only the chosen voice. K1+E2 sets how many meetings per bar to look for (0–5), K1+E3 the number of lines (1–4). A square around a cell marks a meeting as it happens. The bottom right shows the average meetings per bar forecast for the current figure, not counting chance, mute and LFOs.
+
+### Material
+
+The blocks are the steps of the line, with height following pitch. The small cross under a step marks a cell shared with another line. The map at the bottom shows the segment among the others.
+
+| Control | Function |
+| --- | --- |
+| E2 | Step |
+| E3 | Moves the line horizontally: one scale degree |
+| K2, tap | Switches the step on or off |
+| K3, tap | Generates a new line for this voice, against the others |
+| K1 + E2 | Length |
+| K1 + E3 | Moves the line by one row: three degrees |
+| K2 + E2 | Rate |
+| K2 + E3 | Hits: steps lit in the next generation |
+| K3 + E2 | Chance |
+| K3 + E3 | Angle: the line turns around its first step |
+
+A step's note depends on its position, so the whole line moves, not the single step. A shared cell switches on and off for every line that crosses it, as on the Grid. Horizontal lines reach 16 steps, vertical and diagonal ones 7. Shortening a line and lengthening it again brings its steps back.
+
+### Lines, Intersections and Memory
+
+In Lines and Intersections, E2 chooses the parameter and E3 the value; they are the same as in EDIT. K2 returns the voice to its first step; K3 switches chance, ratchet, mute, solo, LFO and LFO hold. Turning chance or ratchet switches them on. In Memory, K3 recalls the snapshot and K1+K3 stores it. Undo, Redo and Clear follow; Clear removes the lines but keeps sounds and snapshots, and can be undone.
+
+### Generation
+
+The generator chooses lines that really cross, calculates their meetings over time, then keeps the figure closest to the requested number. It is a target, not a guarantee: with few lines or slow rates, high values may be out of reach. During playback, new material enters on the beat. EDIT > GENERATE also has minimum and maximum length, rates (`keep`, `all x1`, `mixed`) and intersection actions (`keep`, `harmony`, `harmony + rhythm`).
+
+A doodle with more than four lines loads and plays in full. Generating a new figure replaces it with at most four lines; K1+K3 brings it back.
+
 ## Grid pages
 
 Hold the corner **(16,8)** and choose:
@@ -86,15 +135,7 @@ Each row corresponds to its track:
 | 8 | Separator |
 | 9–15 | ×2, ×1, ÷2, ÷3, ÷4, ÷6, ÷8 |
 
-Below the title `LINES`, the screen has five rows:
-
-1. Movement and current rate. `MUTE` and `SOLO` appear only when active.
-2. The track's output; for n.b. the selected voice appears too, for example `n.b.: fluid 1` or `n.b. + MIDI: fluid 1`.
-3. Probability with its source `BASE`, `LFO` or `HOLD`, and `off` when it applies.
-4. Ratchet with its source `BASE`, `LFO` or `HOLD`, and `off` / `INT` when they apply.
-5. In grey, only the other LFO targets assigned to the track: **O** = octave, **T** = transposition in semitones, **L** = note duration in milliseconds, **V** = velocity. Example: `O+1 T-12 L120 V96`. An asterisk marks a frozen value, for example `O+1*`. If there are no such active targets, the row stays empty.
-
-Voice names that are too long are shortened with `...` to stay on the screen.
+On the screen, each parameter has its own row. `75% off` is a value that is ready but switched off, `LFO 62%` a moving value, `HOLD 62%` a frozen one. `2 int` on ratchet means that the number applies only to intersection retrigger. The footer lists the other assigned LFO targets: **O** octave, **T** transposition, **L** duration in milliseconds, **V** velocity. An asterisk marks a frozen value, for example `O+1*`.
 
 A long press takes about **450 ms**, as for solo. It locks or unlocks the value and stays in effect after release. A tap keeps its usual behavior, and a long press does not also perform the tap. The freeze takes effect at 450 ms and holds the value of the last sampled step. It does not switch probability or ratchet on by itself: their switches remain separate. Retrigger at intersections is activated independently, as explained below.
 
@@ -111,13 +152,13 @@ A long press takes about **450 ms**, as for solo. It locks or unlocks the value 
 
 Available pads are dim and the selected action is bright. Press a selected action again to switch it off: there is no "none" pad. Empty rows stay dark. **Active: full, steady brightness**, like the other selected pads. **Frozen: a clear on/off blink, twice per second**, independent of the clock and also present when stopped. Off and not frozen: dim. The blink marks a frozen value even if its use is switched off; the screen then shows `off`. LFO pad 14 blinks when at least one of the track's targets is frozen.
 
-The preview on column 15 keeps the drawing visible during playback while intersections can still be edited on the Grid. E1 selects the track and E2/E3 move it. On the Canvas, E2/E3 move all the lines.
+The preview on column 15 keeps the drawing visible during playback while intersections can still be edited on the Grid. While you hold the pad, E1 selects the track and E2/E3 move it.
 
-The last rows of the screen show information about the selected track:
+On the screen:
 
-- `LFO ON`, `LFO off`, or `LFO HOLD 1/2`: one target frozen out of two assigned. The count refers to distinct parameters, not to the number of oscillators.
+- `LFO hold 1/2`: one target frozen out of two assigned. The count refers to distinct parameters, not to the number of oscillators.
 - A row such as `/3  P75%  R2`: the LFO's current rate, probability and ratchet, or the base values if they are not modulated. `Poff` and `Roff` mark controls that are switched off; `R2 int` means retrigger only at intersections, with two repeats.
-- `LFO ON no targets` means that the master is on but there is no active target. A long press in this state does not create a false freeze.
+- `LFO hold` with `no targets` means that there is no active target. A long press in this state does not create a false freeze.
 
 On both pages the numbers follow the LFO **in real time**, with a visual refresh of about 10 times per second, independent of the track's rate. Frozen values stay still while the others keep changing. LFOs in free seconds remain visible even when stopped; synchronized ones follow the norns clock when it advances.
 

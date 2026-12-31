@@ -10,7 +10,7 @@ Anima is an adaptation and extension of [Animator by Crim](https://github.com/cr
 
 ## Install
 
-You need **norns**, a **16×8 Grid** and **Molly the Poly**. MIDI, Crow and n.b. are optional (but suggested) output destinations.
+You need **norns** and **Molly the Poly**. A **16×8 Grid** is recommended; [without one](#the-norns-pages) Anima opens its own norns pages. MIDI, Crow and n.b. are optional (but suggested) output destinations.
 
 1. If Molly the Poly is not already installed, enter this in the [Maiden](https://monome.org/docs/norns/maiden/) REPL:
 
@@ -28,23 +28,43 @@ You need **norns**, a **16×8 Grid** and **Molly the Poly**. MIDI, Crow and n.b.
 
 Anima requires both the `MollyThePoly` engine and its Lua library. For a manual installation, copy `anima.lua` and the complete `lib/` and `assets/` folders into `dust/code/anima/`. The documentation and local tests are not required on norns. Installed n.b. libraries and voice mods determine which n.b. voices are available; Anima does not bundle them.
 
+## The norns pages
+
+The screen, keys and encoders work the same way with and without a Grid. For a step-by-step introduction, read the [walkthrough](WALKTHROUGH.md).
+
+At start, Anima looks for a Grid. With one, it opens empty and running, ready to be drawn on. Without one, it opens stopped, with a generated figure of four lines. A Grid connected later works at once.
+
+**K1 + E1** changes page, **E1** chooses the voice, **K1 + K2** plays and stops, **K1 + K3** undoes (in Memory it stores the snapshot). K2 and K3 act on release after a short tap; held, they modify the encoders.
+
+| Page | E2 / E3 | K2 / K3, short tap | While holding a key |
+| --- | --- | --- | --- |
+| **Canvas** | Move vertically / horizontally: all lines, or the voice chosen with E1 | Reset / generate the figure, or only the chosen voice | K1: requested meetings per bar / number of lines |
+| **Material** | Step / move the line by one scale degree | Step on or off / generate this line | K1: length / row. K2: rate / hits for the next generation. K3: chance / angle |
+| **Lines** | Parameter / value | Reset / switch chance, ratchet, mute or solo | |
+| **Intersections** | Parameter / value | Reset / switch the LFO or its hold | |
+| **Memory** | Item / snapshot | Reset / recall or apply | |
+
+![Material page: steps as blocks, crosses on shared cells and a map of the figure](docs/images/pages/material.png) ![Memory page: snapshots, undo, redo and clear](docs/images/pages/memory.png)
+
+Holding **NAV (16,8)** and pressing 13, 14 or 15 opens Canvas, Lines or Intersections on both Grid and screen; K1 + E1 moves both as well. Material and Memory have no Grid page, so the pads stay on Canvas. New material and resets enter on the beat. Generator settings and MIDI-mappable triggers are in **PARAMETERS > EDIT > GENERATE**.
+
 ## Three performance pages
 
 **Canvas** is for drawing and arranging the sequences. **Lines** controls how each track plays. **Intersections** chooses what happens when playheads meet. The Grid layout and the norns readout change together when you switch page.
 
-The screen illustrations use the script's **128×64 layout**, displayed at 3× scale (384×192). Steps are drawn at their actual **3×3 px size on a 5 px pitch**. Text uses the original **norns.ttf** typeface at **8 px**, matching the default norns font and Anima's font size. Glyphs are embedded as vector outlines so the font and spacing remain consistent in every browser. These are illustrative states, not photographs of the device; values vary during use.
+The page images are rendered from the script's own drawing commands at 128×64, shown at 3× scale. They are simulated states, not photographs of the device.
 
 **Reading the Grid maps:** coordinates are **(column, row)**, counted from the top-left. The drawings contain all 128 square pads, with equal spacing on both axes. Colors distinguish functional groups in this guide; the real Grid uses monochrome brightness. Labels are a reference overlay, not text displayed on the hardware. Blank pads remain visible so you can locate the controls. On Lines and Intersections, each row is its numbered track; only existing tracks have lit controls. The bottom-right **(16,8)** always opens page selection.
 
 ### Canvas: draw the sequences
 
-![Canvas screen: horizontal, vertical and 45-degree diagonal sequences crossing at three distinct cells](docs/images/canvas.svg)
+![Canvas page: four generated lines, their playheads and the forecast of meetings per bar](docs/images/pages/canvas.png)
 
 **Grid: drawing area and performance row**
 
 ![Canvas Grid: seven drawing rows, eight snapshots, two pattern recorders, undo, ALT and navigation](docs/images/grid-canvas.svg)
 
-Rows **1–7** are the drawing surface. The three lines in this map use the same coordinates as the screen illustration above. For example, hold **(5,1)** and press **(11,7)** for the diagonal: both axes span six steps. The eight snapshots are the first eight pads of **row 8**, separate from the drawing area. Hold **ALT (15,8)** first, then tap a snapshot to store the current scene; release ALT when finished. A plain snapshot tap recalls it. Save the doodle to keep snapshots on disk.
+Rows **1–7** are the drawing surface. For example, hold **(5,1)** and press **(11,7)** for the diagonal: both axes span six steps. The eight snapshots are the first eight pads of **row 8**, separate from the drawing area. Hold **ALT (15,8)** first, then tap a snapshot to store the current scene; release ALT when finished. A plain snapshot tap recalls it. Save the doodle to keep snapshots on disk.
 
 **P1 (10,8)** and **P2 (11,8)** record the order and timing of snapshot recalls. Tap an empty pattern to start recording, tap snapshot pads, then tap the pattern again to finish recording and start its loop. Further taps stop or restart playback. Starting an empty or stopped pattern stops the other pattern. With ALT held, tapping a stored pattern clears it and starts a fresh recording; if it is currently recording, ALT + its pad stops and clears that recording. With pattern quantization enabled, these events wait for the configured quantization boundary.
 
@@ -54,16 +74,9 @@ Each line is a track, with its own playhead travelling through its steps. Up to 
 
 To draw, hold one Grid pad, press a second pad for the other endpoint, then release. Endpoints must share a row, a column, or form a **45-degree diagonal**: the horizontal and vertical distances must be equal. A diagonal advances by exactly one column and one row at each step. Other slopes do not create a sequence.
 
-The illustration contains three tracks: a horizontal line, a vertical line and a diagonal crossing both. These are three distinct crossing cells. A drawn crossing is a possible meeting point; the intersection actions occur when sounding playheads meet there on the same pulse, depending on their timing and settings.
+A drawn crossing is a possible meeting point; the intersection actions occur when sounding playheads meet there on the same pulse, depending on their timing and settings.
 
 Tap a cell on an existing line to enable or disable that step. A cell shared by several lines has a shared step-on state. Bright points show current enabled steps; other enabled cells are dimmer, and disabled cells remain faint. Hold a line's two endpoints to delete that line.
-
-| norns control | On Canvas |
-| --- | --- |
-| E2 | Move all lines vertically |
-| E3 | Move all lines horizontally |
-| K2 | Reset playback positions |
-| K3 | Clear the Canvas |
 
 | Bottom Grid row | Action |
 | --- | --- |
@@ -76,11 +89,11 @@ Tap a cell on an existing line to enable or disable that step. A cell shared by 
 | Hold 16 | Open page selection |
 | 9, 12, 14 | Unassigned |
 
-The footer normally reads `K2 reset   K3 clear`. Save feedback temporarily replaces it. Undo/redo covers manual drawing, deletion, step toggles, clear and encoder moves during the current session.
+The footer shows the forecast of meetings per bar; save feedback temporarily replaces it. To clear the drawing, use **Clear** on the Memory page. Undo/redo covers manual drawing, deletion, step toggles, clear and encoder moves during the current session.
 
 ### Lines: control each track
 
-![Lines screen: selected track, direction, rate, output, probability, ratchet and mapped values](docs/images/lines.svg)
+![Lines page: rate, direction, chance, ratchet and mute of voice 2](docs/images/pages/lines.png)
 
 **Grid: the same controls on each track row**
 
@@ -92,7 +105,7 @@ The direction symbols are **>** forward, **<** reverse, **<>** pendulum and **?*
 
 Column **8** is a gap between articulation and rate. Column **16** has no track control; only its bottom pad is NAV. On row 8, columns 1–15 still control **track 8**: they are not snapshots on this page. Hold NAV first to use the page shortcuts without changing track 8.
 
-Each Grid row represents one track. Select a track with **E1**, or use that track's controls on Grid. The norns screen reports the selected track; **E2** moves that track vertically and **E3** moves it horizontally.
+Each Grid row represents one track. Select a track with **E1**, or use that track's controls on Grid. On the screen, **E2** chooses a parameter and **E3** changes it; to move a single line, choose its voice on Canvas or open Material.
 
 | Grid column | Action on that row's track |
 | --- | --- |
@@ -105,22 +118,11 @@ Each Grid row represents one track. Select a track with **E1**, or use that trac
 
 Set probability percentage, ratchet count, output and other track values in **PARAMETERS → EDIT → TRACK**. A long press on ratchet or probability performs the hold gesture without also toggling the control. Frozen controls blink on Grid.
 
-Read the example screen from top to bottom:
-
-| Screen row | Meaning in the example |
-| --- | --- |
-| `LINES  1` | Track 1 is selected. `ORIG` is appended when original Animator playback is active. |
-| `forward x1` | Forward playback at the base rate. `MUTE` and `SOLO` appear here when active. |
-| `n.b.: fluid 1` | Output route and, for n.b., the assigned voice. Long names are shortened to fit. |
-| `prob 75% LFO` | Probability is enabled and its current value comes from an LFO. |
-| `ratchet 2 HOLD` | Ratchet is enabled with two strikes; its modulated value is frozen. |
-| `O+1 T-12 L120 V96` | Other assigned modulation targets: octave, semitone transpose, note length in milliseconds and velocity. |
-
-`BASE` means the manual value, `LFO` a moving modulated value, and `HOLD` a frozen value. The bottom row only lists assigned destinations; `*` marks a frozen one. An `off` suffix means probability or ratchet is disabled. `INT` on the ratchet row indicates that the count is used for intersection retrigger instead of continuous ratchet.
+On the screen, `75% off` is a value that is ready but switched off, `LFO 62%` a moving value and `HOLD 62%` a frozen one. `2 int` on Ratchet means that the count is used only for intersection retrigger. The footer lists other mapped destinations: `O+1 T-12 L120 V96` are octave, semitone transpose, note length in milliseconds and velocity; `*` marks a frozen one. ` ORIG` in the title marks original Animator playback.
 
 ### Intersections: change what a meeting does
 
-![Intersections screen: minor triad, retrigger, held LFO targets and effective performance values](docs/images/intersections.svg)
+![Intersections page: minor triad and retrigger on voice 2, with its rate, chance and ratchet below](docs/images/pages/intersections.png)
 
 **Grid: harmonic, rhythmic and modulation groups**
 
@@ -147,11 +149,9 @@ Each Grid row still represents a track. Press its desired action to select it; p
 | 14 | Tap to switch the track's LFO master on/off; hold to freeze/release all assigned destinations |
 | 15 | Hold to preview that row's track on the norns screen |
 
-Choose the triad or seventh type in **PARAMETERS → EDIT → TRACK**. **E1** selects the track; **E2/E3** move it. Available actions on existing tracks are dim, selected actions bright, and frozen controls blink. Empty rows remain dark.
+The triad or seventh type appears on the screen under Harmony, and in **PARAMETERS → EDIT → TRACK**. **E1** selects the track; **E2** chooses a row and **E3** its value. Available actions on existing tracks are dim, selected actions bright, and frozen controls blink. Empty rows remain dark.
 
-In the example, track 1 produces a **minor triad** and **retriggers** when it participates in a meeting. `LFO HOLD 2/3` means two of its three active mapped destinations are frozen; the remaining destination can continue moving. The footer reports the effective rate, probability and ratchet count: `x1  P75%  R2 int`.
-
-The LFO line can also show `off`, `ON`, or `ON no targets`. The footer uses `Poff` or `Roff` when the corresponding control is disabled. `R2 int` means two strikes for intersection retrigger while continuous ratchet is off. Screen values refresh about ten times per second when modulation is moving; musical values are sampled at step boundaries.
+`LFO hold 2/3` means that two of the three mapped destinations are frozen. The footer reports the effective rate, chance and ratchet count, such as `x1  P75%  R2 int`, with `Poff` or `Roff` when the control is off. Screen values refresh about ten times per second when modulation is moving; musical values are sampled at step boundaries.
 
 ### Switch page
 
@@ -177,7 +177,7 @@ The temporary `SELECT PAGE` screen reminds you of these shortcuts. Holding the c
 
 ![Track preview screen showing the diagonal sequence of track 3](docs/images/track-preview.svg)
 
-On Intersections, hold **column 15 on a track's row**. The norns screen temporarily shows only that track's drawing and moving playhead, while Grid stays on Intersections. `TRACK 3` identifies the track in this example. Release the pad to return to its parameter readout, as the footer `release 15: parameters` indicates.
+On Intersections, hold **column 15 on a track's row**. The norns screen temporarily shows only that track's drawing and moving playhead, while Grid stays on Intersections. `TRACK 3` identifies the track in this example. Release the pad to return to its parameter readout, as the footer `release 15: parameters` indicates. While the pad is held, **E2/E3** move the line being shown.
 
 This lets you inspect a line while keeping the intersection controls available. It is a temporary view, not a fourth performance page.
 
