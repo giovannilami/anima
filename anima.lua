@@ -1,4 +1,4 @@
--- Anima 0.5.6 @giovannilami
+-- Anima 0.6.0 @giovannilami
 -- Every place keeps a note.
 -- A line is a way of crossing.
 -- Each voice walks alone,
