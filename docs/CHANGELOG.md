@@ -9,6 +9,7 @@
 - Fix: moving one line across others no longer leaves their silent steps switched on.
 - Mark meetings on Canvas so they read at a glance: lines across the whole screen (`crosshair`) or a spreading square (`ripple`), chosen in EDIT > COMPOSITION.
 - Open with a short poetic description and the credit to Animator by crim; the commands are in the documentation.
+- Rewrite the README around the two ways to play, with norns alone or with a Grid.
 - Provide all documentation in English: walkthrough, detailed guide and verification notes.
 - Add a 2.8-second opening clip, drawn from the real meetings of four Anima lines. Any key, encoder or Grid press skips it and keeps its normal action.
 
