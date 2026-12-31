@@ -1,26 +1,12 @@
 -- Anima 0.5.6 @giovannilami
--- https://llllllll.co/t/anima/75862
---
--- -- | /
---
--- 2D Polyphonic Sequencer
--- .....................................................
---
+-- Every place keeps a note.
+-- A line is a way of crossing.
+-- Each voice walks alone,
+-- at its own pace.
+-- When two share a place
+-- in the same instant,
+-- each alters the other.
 -- based on Animator by @crim
---
--- Hold 2 pads to draw a
--- horizontal, vertical or
--- diagonal sequence
---
--- Hold bottom-right, then bottom row
--- 13: Canvas, 14: Lines, 15: Intersections.
--- Intersections: hold column 15 to preview a track on screen.
---
--- On norns, with or without Grid:
--- K1+E1 page, E1 voice
--- E2 / E3 : move or edit
--- K2 reset, K3 generate
--- K1+K2 play, K1+K3 undo
 
 local Lifecycle = include('anima/lib/lifecycle')
 Lifecycle.stop_stale_lfos(metro)
