@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 - One set of norns pages with and without a Grid: Canvas, Material, Lines, Intersections and Memory, with the gestures of debito. Grid pads keep their commands; pads and screen share page and voice.
 - Keys and encoders change with a Grid too: K3 on Canvas generates instead of clearing (Clear is in Memory), E2/E3 on Lines and Intersections edit parameters instead of moving the line, and K2 resets on the beat.
