@@ -7,6 +7,7 @@
 - Play without a Grid. If none is connected at start, Anima opens stopped with a generated figure of up to four lines.
 - Generate lines for a requested number of meetings per bar, forecast from their real timing, and place them on the beat.
 - Fix: moving one line across others no longer leaves their silent steps switched on.
+- Fix: `reset all` now restarts every line, each at its own next step. It used to miss lines at x1 and most slower ones, so doodles that use it will play differently. Original Animator playback is unchanged.
 - Mark meetings on Canvas so they read at a glance: lines across the whole screen (`crosshair`) or a spreading square (`ripple`), chosen in EDIT > COMPOSITION.
 - Open with a short poetic description and the credit to Animator by crim; the commands are in the documentation.
 - Rewrite the README around the two ways to play, with norns alone or with a Grid.

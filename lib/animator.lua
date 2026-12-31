@@ -30,7 +30,7 @@ animator.on = initStepState()
 animator.enabled = initStepState()
 animator.sequencers = {}
 animator.snapshots = {}
-animator.shouldResetAll = false
+animator.shouldResetAll = false -- original playback only; see lib/original.lua
 animator.lastReplaced = 0
 animator.showIntroText = true
 animator.name = 'untilted'
@@ -136,9 +136,6 @@ function animator.count()
       if animator.modulation then animator.modulation.applied[i]=state.effective end
       local effective=state.effective
       seq:advance()
-      if animator.shouldResetAll then
-        seq.index = 1
-      end
       if seq.reset then
         seq.index = 1
         seq.reset = false
@@ -168,8 +165,6 @@ function animator.count()
       end
     end
   end
-
-  if animator.shouldResetAll then animator.shouldResetAll = false end
 
   local maxNotes = params:get('max_notes')
   local noteCount = 0
@@ -224,7 +219,9 @@ function animator.count()
         elseif seq.rhythm == 6 then
           for j=1,seqNum do if j~=i then seqs[j].reset = true end end
         elseif seq.rhythm == 7 then
-          animator.shouldResetAll = true
+          -- Lines step at different rates: each one restarts at its own next
+          -- step, like the other resets.
+          for _,line in ipairs(animator.sequencers) do line.reset = true end
         end
       end
 
