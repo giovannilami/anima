@@ -77,6 +77,7 @@ local function setup(tempo,rate,shape,free)
  a.modulation=Mod.new{time=function() return now end,beats=function() return now/clock.get_beat_sec() end,
   random=function() return (math.floor(now*37)%13)/12 end}
  a.grid=Grid.new(a);a.grid.view=2
+ if not params.lookup.anima_mark then params:add_option('anima_mark','meetings on screen',{'crosshair','ripple'},1) end
  panel=Panel.new(a,{hasGrid=function() return true end,isPlaying=function() return playing end,time=function() return now end})
  a.history={undoStack={},redoStack={}}
  a.redraw=function() a.grid:redraw();draw() end

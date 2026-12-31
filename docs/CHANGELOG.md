@@ -7,6 +7,7 @@
 - Play without a Grid. If none is connected at start, Anima opens stopped with a generated figure of up to four lines.
 - Generate lines for a requested number of meetings per bar, forecast from their real timing, and place them on the beat.
 - Fix: moving one line across others no longer leaves their silent steps switched on.
+- Mark meetings on Canvas so they read at a glance: lines across the whole screen (`crosshair`) or a spreading square (`ripple`), chosen in EDIT > COMPOSITION.
 - Open with a short poetic description and the credit to Animator by crim; the commands are in the documentation.
 - Provide all documentation in English: walkthrough, detailed guide and verification notes.
 - Add a 2.8-second opening clip, drawn from the real meetings of four Anima lines. Any key, encoder or Grid press skips it and keeps its normal action.

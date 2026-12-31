@@ -45,7 +45,7 @@ K2 and K3 act when you release them after a short tap. If you hold them and turn
 | K1 + E2 | Meetings per bar to look for, 0–5 |
 | K1 + E3 | Number of lines to generate, 1–4 |
 
-With `all`, the figure moves as one: the notes change, the meetings do not. To change the meetings, move a single voice. A frame flashes on the cell where a meeting happens. The bottom right shows the forecast average of meetings per bar, calculated without chance, mute and LFOs.
+With `all`, the figure moves as one: the notes change, the meetings do not. To change the meetings, move a single voice. When a meeting happens, two lines cross the whole screen at that cell and fade. In **EDIT > COMPOSITION > meetings on screen** you can choose `ripple` instead: a square that spreads from the cell. The bottom right shows the forecast average of meetings per bar, calculated without chance, mute and LFOs.
 
 ### Material: sculpting a line
 

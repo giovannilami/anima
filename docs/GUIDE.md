@@ -56,7 +56,7 @@ Grid and screen share page and voice: changing them on one side changes them on 
 
 ### Canvas
 
-E1 chooses `all` or one voice. E2 and E3 move all the lines or only that one: moving one changes the meetings, moving them all changes only the notes. K2 realigns; K3 generates the whole figure or only the chosen voice. K1+E2 sets how many meetings per bar to look for (0–5), K1+E3 the number of lines (1–4). A square around a cell marks a meeting as it happens. The bottom right shows the average meetings per bar forecast for the current figure, not counting chance, mute and LFOs.
+E1 chooses `all` or one voice. E2 and E3 move all the lines or only that one: moving one changes the meetings, moving them all changes only the notes. K2 realigns; K3 generates the whole figure or only the chosen voice. K1+E2 sets how many meetings per bar to look for (0–5), K1+E3 the number of lines (1–4). A meeting is marked as it happens, for about half a second: with `crosshair`, two lines cross the whole screen at its cell; with `ripple`, a square spreads from it. Choose in EDIT > COMPOSITION > `meetings on screen`; the choice is saved with the doodle. The bottom right shows the average meetings per bar forecast for the current figure, not counting chance, mute and LFOs.
 
 ### Material
 

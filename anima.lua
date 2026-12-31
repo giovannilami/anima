@@ -120,7 +120,7 @@ function init()
   g.key = gridKeyHandler
   pulseTask = clock.run(pulse)
   patternTask = clock.run(function() animator.grid.patternManager:pulse() end)
-  clock.transport.stop = function() playing = false; animator.outputs:panic() end
+  clock.transport.stop = function() playing = false; animator.outputs:panic(); animator.redraw() end
   clock.transport.start = function()
     startOnBeat = false
     if not panel.hasGrid() then animator.align() else animator.reset(1) end

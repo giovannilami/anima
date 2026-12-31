@@ -25,6 +25,27 @@ local function footer(p,left,right)
 end
 local function perBar(p) return string.format('%.1f/bar',p:forecast()) end
 
+-- The drawing area of Canvas, between title and footer.
+local TOP,BOTTOM=10,54
+local function place(c) return math.floor(4+(c.x-1)*7.5),11+(c.y-1)*6 end
+local function clipped(x,y,w,h,level)
+  local right,bottom=math.min(128,x+w),math.min(BOTTOM,y+h)
+  x,y=math.max(0,x),math.max(TOP,y)
+  if right>x and bottom>y then rect(x,y,right-x,bottom-y,level) end
+end
+-- A meeting must read at a glance and never pass for a playhead: lines across
+-- the whole screen, or a square that spreads. Both fade.
+local function meeting(hit,crosshair)
+  local x,y=place(hit.c)
+  if not crosshair then
+    local r=6+math.floor(hit.age*9);local side=2*r
+    local left,top,level=x+3-r,y+3-r,15-math.floor(hit.age*9)
+    clipped(left,top,side,1,level);clipped(left,top+side-1,side,1,level)
+    clipped(left,top,1,side,level);clipped(left+side-1,top,1,side,level)
+  end
+  clipped(x-1,y-1,8,8,0);clipped(x,y,6,6,15)
+end
+
 local function canvas(p)
   local a=p.animator
   title((p.isPlaying() and 'canvas' or 'canvas stop')..(p:waiting() and ' *' or ''),p.all and 'all' or 'V'..p.voice)
@@ -41,17 +62,28 @@ local function canvas(p)
       if n==seq.index then c.head=math.max(c.head or 0,chosen and 15 or 11) end
     end
   end
-  for position,c in pairs(cells) do
-    local x,y=4+(c.x-1)*7.5,11+(c.y-1)*6
-    x=math.floor(x)
+  -- Crosshair lines go under the figure, everything else above it.
+  local hits,crosshair={},params:get('anima_mark')==1
+  if p.isPlaying() then
+    for position,c in pairs(cells) do
+      local age=(now-(p.meetings[position] or -1))/Panel.MARK_TIME
+      if age>=0 and age<1 then hits[#hits+1]={c=c,age=age} end
+    end
+  end
+  if crosshair then
+    for _,hit in ipairs(hits) do
+      local x,y=place(hit.c)
+      local level=15-math.floor(hit.age*12)
+      clipped(0,y+2,128,2,level);clipped(x+2,TOP,2,BOTTOM-TOP,level)
+    end
+  end
+  for _,c in pairs(cells) do
+    local x,y=place(c)
     if c.head then rect(x+1,y+1,4,4,c.head)
     elseif c.lit then rect(x+2,y+2,3,2,c.level)
     else rect(x+2,y+2,2,1,c.level) end
-    local met=p.meetings[position]
-    if met and now-met<0.25 and now>=met then
-      rect(x,y,6,1,15);rect(x,y+5,6,1,15);rect(x,y,1,6,15);rect(x+5,y,1,6,15)
-    end
   end
+  for _,hit in ipairs(hits) do meeting(hit,crosshair) end
   if p.k1 then
     text(4,62,'E2 meet '..params:get('anima_meetings'));text(125,62,'E3 lines '..params:get('anima_lines'),15,true)
   elseif #a.sequencers==0 then
